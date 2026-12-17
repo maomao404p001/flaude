@@ -18,6 +18,8 @@
   const REFRESH_MS = 3000;
   const LIVE_MS = 1000;
   const JUST_IN_MS = 4000;
+  /** The list waits this long after the last key in the line before it is drawn again. */
+  const TYPING_MS = 1500;
   const KEEP = { order: 'flaude.listOrder', side: 'flaude.listSide', drafts: 'flaude.listDrafts' };
   const kept = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
   const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* used now, not remembered */ } };
@@ -58,6 +60,10 @@
     let withClosed = false;
     let hidden = 0;
     let keyAt = 0;
+    // Typing in the line: the list is not drawn again under it, a word being put together by an input method above all.
+    let composing = false;
+    let typedAt = 0;
+    const typing = () => composing || Date.now() - typedAt < TYPING_MS;
     // The last thing said from here, until its conversation is seen at work: { id, text, at, turns }.
     let pending = null;
     let justIn = '';
@@ -86,11 +92,14 @@
       if (!settled) settled = arrange(all, order);
       // A row moves only when its conversation goes to work or stops, and not while the list is being gone through.
       else if (Date.now() - keyAt >= HOLD_MS) settled = resettle(settled, all);
-      const laid = lay(settled, found, { first: order, withClosed, looking: Boolean(needle), keep: chosenId });
+      // An open conversation's tag says its workspace by name when it has one (public/spaces.js label), and only when
+      // the tiles lie on more than one workspace (preview.js, tagOf). Set on the trays themselves: they are what is drawn.
+      const oneSpace = new Set(all.filter((row) => row.open).map((row) => Number(row.space) || 1)).size <= 1;
+      const called = (row) => (row.open ? { ...row, oneSpace, ...(spaceLabel ? { spaceLabel: spaceLabel(Number(row.space) || 1) } : {}) } : row);
+      const laid = Object.assign(lay(settled, found, { first: order, withClosed, looking: Boolean(needle), keep: chosenId })
+        .map((tray) => ({ ...tray, rows: tray.rows.map(called) })), { hidden: 0 });
       hidden = lay(settled, all, { first: order, withClosed }).hidden;
-      // An open conversation's tag says its workspace by name when it has one (public/spaces.js label).
-      const called = (row) => (spaceLabel && row.open ? { ...row, spaceLabel: spaceLabel(Number(row.space) || 1) } : row);
-      rows = fresh.concat(laid.flatMap((tray) => tray.rows).map(called), draft ? [draft] : []);
+      rows = fresh.concat(laid.flatMap((tray) => tray.rows), draft ? [draft] : []);
       // The chosen one fell out of what is shown: the next one is chosen, and the line goes with its own conversation.
       if (!rows.some((row) => row.id === chosenId)) {
         stash();
@@ -143,7 +152,7 @@
       const head = on && on.previousElementSibling;
       if (head && head.classList.contains('tray')) head.scrollIntoView({ block: 'nearest' });
       if (on) on.scrollIntoView({ block: 'nearest' });
-      $('inbox').textContent = read || all.length ? inboxLine(all) : '收件匣';
+      $('list-cap').textContent = read || all.length ? inboxLine(all) : '對話';
       tell();
       noteArrival();
       $('peek-head').innerHTML = headHtml(chosen(), chosen() && justIn === chosen().id);
@@ -178,7 +187,8 @@
       if (taking && !asks) taking = null;
       el.textContent = asks ? takeLine(taking.force) : row && row.kind !== 'draft' && row.kind !== 'new' ? sendLine(state, row.name) : sending ? sendLine('sending', '') : '';
       el.className = asks ? 'ask' : state;
-      say.placeholder = lineHint(row, state);
+      const hint = lineHint(row, state);
+      if (say.placeholder !== hint) say.placeholder = hint;
     }
 
     async function loadPeek() {
@@ -260,7 +270,7 @@
       say.value = drafts[chosenId] || '';
       say.focus();
       refresh().then(() => { say.value = drafts[chosenId] || say.value; tell(); });
-      timers = [setInterval(() => { if (!naming && !sending) refresh(); }, REFRESH_MS), setInterval(followLive, LIVE_MS)];
+      timers = [setInterval(() => { if (!naming && !sending && !typing()) refresh(); }, REFRESH_MS), setInterval(followLive, LIVE_MS)];
     }
 
     /** Runs something on the server and shows what went wrong, if anything. @returns {Promise<object|null>} its answer, or null */
@@ -505,7 +515,9 @@
     find.addEventListener('input', () => { if (!naming) { draw(); loadPeek(); } });
     find.addEventListener('keydown', onFindKey);
     say.addEventListener('keydown', onSayKey);
-    say.addEventListener('input', recall.onInput);
+    say.addEventListener('input', () => { typedAt = Date.now(); recall.onInput(); });
+    say.addEventListener('compositionstart', () => { composing = true; });
+    say.addEventListener('compositionend', () => { composing = false; typedAt = Date.now(); });
     $('rows').addEventListener('click', (event) => {
       const el = event.target.closest('.row');
       if (!el) return;

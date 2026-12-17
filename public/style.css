@@ -388,7 +388,6 @@ body.pictured #desk-hint kbd { color: var(--fg); }
 .rr .dim { color: var(--faint); }
 .rr .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
 #rows .none { padding: 18px 16px; color: var(--dim); }
-#inbox { flex: none; padding: 9px 16px 2px; color: var(--mid); font-size: calc(12px * var(--z)); }
 /* A tray's name and how many lie in it, then a rule that thins out. */
 .tray { display: flex; align-items: center; gap: .7em; padding: 10px 14px 3px 14px; color: var(--dim); font-size: calc(11.5px * var(--z)); }
 .tray::before { content: "▪"; color: var(--accent); }

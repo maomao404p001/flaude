@@ -20,7 +20,7 @@
     const unread = row.unreadAt > 0;
     const busy = atWork(row);
     const tag = tagOf(row, Date.now());
-    const side = unread ? `<span class="ago">✓ ${escapeHtml(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeHtml(tag)}</span>`;
+    const side = unread ? `<span class="ago">${escapeHtml(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeHtml(tag)}</span>`;
     // The face says where it is: round for a tile, square for one with no tile that is still there, an outline for one that is closed.
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;

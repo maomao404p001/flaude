@@ -12,6 +12,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { create } = require('../app');
+const { NOTHING_RUNNING, NO_TAKEOVER } = require('../lib/copy');
 
 const port = Number(process.argv[2]) || 4498;
 const bulk = Number(process.argv[3]) || 0;
@@ -256,6 +257,9 @@ const app = create({
   checkClaude: async () => (flavour === 'missing' || flavour === 'login' ? flavour : 'ok'),
   detectModels: async () => ({ names, ask: sideAnswer }),
   sessions: { list: async () => SESSIONS, load: async () => null },
+  // Canned: the Claude really running in this machine's terminals is not the demo's, and would be counted at work in the bar.
+  running: NOTHING_RUNNING,
+  takeover: NO_TAKEOVER,
   projects: { list: async () => (flavour === 'empty' ? [] : PROJECTS) },
 });
 

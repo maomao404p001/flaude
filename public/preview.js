@@ -138,7 +138,7 @@
   function inboxLine(rows) {
     const { unread, busy } = inboxOf(rows);
     const bits = [unread ? `${unread} 封新回覆` : '', busy ? `${busy} 個在跑` : ''].filter(Boolean);
-    return bits.length ? `收件匣 · ${bits.join(' · ')}` : '收件匣 · 沒有新回覆';
+    return bits.length ? `對話 · ${bits.join(' · ')}` : '對話';
   }
 
   /** The small word at the right of a row: how long ago its unread answer came, or where it is. */
@@ -146,7 +146,8 @@
     if (row.unreadAt > 0) return ago(row.unreadAt, now);
     if (atWork(row)) return row.asking > 0 ? '等你回答' : '在跑';
     if (row.live || row.outside) return '終端機';
-    if (row.open) return row.spaceLabel || `工作區 ${Number(row.space) || 1}`;
+    // With every tile on one workspace its name says nothing: when it was last touched says more.
+    if (row.open) return row.oneSpace ? ago(row.at, now) : row.spaceLabel || `工作區 ${Number(row.space) || 1}`;
     return row.kept ? '背景' : ago(row.at, now);
   }
 
