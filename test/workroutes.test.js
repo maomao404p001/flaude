@@ -6,6 +6,7 @@ const os = require('os');
 const path = require('path');
 const { create } = require('../app');
 const { checkAnswer, checkPermission } = require('../lib/workroutes');
+const { tempDir } = require('./fixtures/tmp');
 
 const UUID = '11111111-2222-3333-4444-555555555555';
 
@@ -18,7 +19,7 @@ async function boot(extra = {}) {
     procs.push(proc);
     return proc;
   };
-  const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-wr-')), spawnClaude, checkClaude: async () => 'ok',
+  const app = create({ dataDir: tempDir('flaude-wr-'), spawnClaude, checkClaude: async () => 'ok',
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '', ...extra });
   await app.ready;
   const server = http.createServer(app.handler);
@@ -77,7 +78,7 @@ test('app: what claude asks in a tile is answered through the page', async () =>
 });
 
 test('app: the files of a tile\'s folder are found for @, and only for a conversation that exists', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-at-'));
+  const dir = tempDir('flaude-at-');
   fs.writeFileSync(path.join(dir, 'notes.md'), 'x');
   const asked = [];
   const t = await boot({ files: { find: async (cwd, query) => { asked.push([cwd, query]); return ['notes.md']; } } });
@@ -106,7 +107,8 @@ test('app: a conversation in a terminal is taken over with one call; at work it 
     const second = await t.call('/api/takeover', { id: UUID, text: '接著做', force: true });
     assert.equal(second.status, 200);
     assert.deepEqual(taken, [4321]);
-    await wait();
+    // The sentence goes once the project's picture is taken (lib/actiontool.js ready), not within the call.
+    for (let n = 0; n < 500 && t.procs[0].sent.length === 0; n += 1) await wait();
     assert.deepEqual(t.procs[0].sent, ['接著做']);
     assert.equal(t.procs[0].opts.resume, UUID);
   } finally { t.stop(); }

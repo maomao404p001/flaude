@@ -4,9 +4,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createInstalledRoutes, statusText } = require('../lib/installedroutes');
+const { tempDir } = require('./fixtures/tmp');
 
 function setup(things, answers = {}) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-installedroutes-'));
+  const dataDir = tempDir('flaude-installedroutes-');
   fs.writeFileSync(path.join(dataDir, 'installed.json'), JSON.stringify({ things }));
   const calls = [];
   const events = [];

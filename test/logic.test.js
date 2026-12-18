@@ -6,6 +6,7 @@ const { createSerialQueue } = require('../lib/queue');
 const { createOthers, buildOtherPrompt, NO_ANSWER } = require('../lib/others');
 const { claudeArgs, claudeEnv, userLine } = require('../lib/claude');
 const { checkSend, checkCwd, isLocalRequest } = require('../lib/http');
+const { tempDir } = require('./fixtures/tmp');
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -200,7 +201,7 @@ test('claude: the executable is found on PATH as an absolute path, never in the 
   const os = require('os');
   const path = require('path');
   const { findClaude } = require('../lib/claude');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ke-path-'));
+  const dir = tempDir('ke-path-');
   fs.writeFileSync(path.join(dir, 'claude.cmd'), '');
   const found = findClaude({ PATH: ['.', '', 'relative\\dir', dir].join(path.delimiter) }, ['claude.exe', 'claude.cmd']);
   assert.equal(found, path.join(dir, 'claude.cmd'));

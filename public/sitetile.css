@@ -1,0 +1,15 @@
+/* A site tile (public/sitetile.js): the site as LocalMonkey serves it, and what its page handed over. */
+.tile.sitet { --tc: var(--green); }
+.sitet .th .sreload { pointer-events: auto; cursor: pointer; color: var(--dim); }
+.sitet .th .sreload:hover { color: var(--fg); }
+.sitet .th .st.bad { color: var(--red); }
+.sitet .sbody { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: .9em; border: 1px solid var(--line); }
+.sitet .ssite { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.sitet .stake { margin-top: .7em; padding: .6em .8em; border: 1px solid var(--tc); background: var(--soft); max-height: 40%; display: flex; flex-direction: column; min-height: 0; }
+.sitet .stake[hidden] { display: none; }
+.sitet .stfrom { margin: 0 0 .4em; color: var(--dim); }
+.sitet .sttext { margin: 0; flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); font: inherit; }
+.sitet .stdo { margin: .5em 0 0; display: flex; gap: .6em; }
+.sitet .stdo button { pointer-events: auto; cursor: pointer; background: none; border: 1px solid var(--line); color: var(--fg); font: inherit; padding: .1em .7em; }
+.sitet .stdo button:hover { border-color: var(--tc); }
+.sitet .stdo .stdrop { color: var(--dim); }

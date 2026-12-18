@@ -8,7 +8,9 @@
   const { newPath } = root.FlaudeOffer;
   const { suggestName, pathView, enterDoes } = root.FlaudeNewName;
   const { escapeHtml } = root.FlaudeMd;
-  const HINTS = [['Enter', '建立並帶過去'], ['Esc', '取消']];
+  // With a chat it is carried there; from Alt+Shift+Enter there is no chat, and a work tile opens in the folder.
+  const HINTS = { carry: [['Enter', '建立並帶過去'], ['Esc', '取消']], plain: [['Enter', '建立並開一格做事'], ['Esc', '取消']] };
+  const SUB = { carry: '帶著這場聊天過去', plain: '一個新的空資料夾，在裡面開一格做事' };
 
   /**
    * @param {{get:Function, post:Function, onNotice:(message:string)=>void, onClose:()=>void}} deps
@@ -16,14 +18,16 @@
   function create(doc, { get, post, onNotice, onClose }) {
     const $ = (id) => doc.getElementById(id);
     const input = $('newp-name');
-    let place = { parent: '', sep: '\\' };
+    let place = { parent: '', sep: '\\', home: '' };
     let chat = null;
+    let up = false;
     let then = null;
     // The folder that is already there under the name typed: Enter now goes to it.
     let existing = '';
     let busy = false;
 
     const isOpen = () => !$('newp').hidden;
+    const showKeys = (kind) => { $('newp-keys').innerHTML = HINTS[kind].map(([keys, does]) => `<span><b>${escapeHtml(keys)}</b> ${escapeHtml(does)}</span>`).join(''); };
 
     let known = false;
 
@@ -36,7 +40,7 @@
       }
       // Before the parent is known there is nothing to say yet, and nothing wrong.
       if (!known) { line.innerHTML = '<span class="np">…</span>'; line.className = 'newp-path'; return; }
-      const view = pathView(place.parent, place.sep, input.value);
+      const view = pathView(place.parent, place.sep, input.value, place.home);
       line.className = `newp-path${view.state === 'bad' ? ' bad' : ''}`;
       line.title = view.state === 'ok' ? newPath(place.parent, place.sep, input.value).path : place.parent;
       line.innerHTML = view.state === 'bad' ? escapeHtml(view.error)
@@ -55,18 +59,25 @@
       if (!isOpen()) return;
       $('newp').hidden = true;
       chat = null;
+      up = false;
       then = null;
       onClose();
     }
 
-    /** @param {{id:string, name:string}} summary the chat  @param {{done:Function, failed:Function}} after */
-    /** @param {{id:string, name:string}} summary the chat  @param {{done:Function}} after  @param {string} [answer] its latest answer, for a name */
+    /**
+     * @param {{id:string, name:string}|null} summary the chat carried there, or null: a new folder to work in (Alt+Shift+Enter)
+     * @param {{done:Function}} after  @param {string} [answer] the chat's latest answer, for a name
+     */
     async function open(summary, after, answer = '') {
       chat = summary;
+      up = true;
       then = after;
       existing = '';
       known = false;
-      input.value = suggestName({ title: summary.name, answer });
+      const kind = summary ? 'carry' : 'plain';
+      $('newp').querySelector('.newp-sub').textContent = SUB[kind];
+      showKeys(kind);
+      input.value = summary ? suggestName({ title: summary.name, answer }) : '';
       $('newp').hidden = false;
       draw();
       input.focus();
@@ -76,15 +87,16 @@
     }
 
     async function make() {
-      if (busy || !chat) return;
-      const going = { id: chat.id };
+      if (busy || !up) return;
+      const going = chat ? { id: chat.id } : {};
+      const route = chat ? '/api/handoff' : '/api/new';
       const after = then;
       const shown = newPath(place.parent, place.sep, input.value);
       if (!existing && !shown.ok) { draw(shown.error, true); return; }
       busy = true;
       draw(existing ? `帶去 ${existing}…` : `建立 ${shown.path}…`);
       try {
-        await post('/api/handoff', existing ? { ...going, cwd: existing } : { ...going, create: shown.name, typed: true });
+        await post(route, existing ? { ...going, cwd: existing } : { ...going, create: shown.name, typed: true });
         close();
         after.done();
       } catch (err) {
@@ -107,7 +119,7 @@
 
     input.addEventListener('input', () => { existing = ''; draw(); });
     $('newp').addEventListener('mousedown', (event) => { if (event.target === $('newp')) close(); });
-    $('newp-keys').innerHTML = HINTS.map(([keys, does]) => `<span><b>${escapeHtml(keys)}</b> ${escapeHtml(does)}</span>`).join('');
+    showKeys('carry');
 
     return { open, close, isOpen, onKey };
   }

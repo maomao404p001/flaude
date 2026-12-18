@@ -13,6 +13,9 @@ test('pickers: a command that opens a picker in the terminal is answered here, i
   assert.match(ownAnswer('/resume', {}), /Alt\+U/);
   assert.match(ownAnswer('/help', {}), /Alt\+\//);
   assert.match(ownAnswer('/rewind', {}), /Alt\+B/);
+  assert.match(ownAnswer('/clear', {}), /Alt\+Enter/);
+  assert.match(ownAnswer('/clear', { chat: true }), /Alt\+Enter/, 'in a chat too');
+  assert.equal(ownAnswer('/help', { chat: true }), null, 'the rest of a chat goes to claude as typed');
   assert.match(ownAnswer('/memory', {}), /CLAUDE\.md/);
   assert.match(ownAnswer('  /theme  ', {}), /Alt\+T/);
 });

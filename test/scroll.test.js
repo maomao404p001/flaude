@@ -10,6 +10,7 @@ const { createWorkspace } = require('../lib/workspace');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { checkMode } = require('../lib/http');
+const { tempDir } = require('./fixtures/tmp');
 
 const key = (code, mods = {}) => ({ code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
 const BOX = { w: 1200, h: 800 };
@@ -131,7 +132,7 @@ test('keys: Alt+L changes the layout as Super+L does in Omarchy, Alt+D the colum
   assert.ok(HINTS.some(([keys]) => keys === 'Alt+L'));
 });
 
-function setup(dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-scroll-'))) {
+function setup(dataDir = tempDir('flaude-scroll-')) {
   const events = [];
   const emit = (type, data) => events.push({ type, data });
   const spawnClaude = () => ({ send() {}, interrupt() {}, close() {} });

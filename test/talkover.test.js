@@ -12,10 +12,11 @@ const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { HANDOFF_PROMPT, TALK_PROMPT, BACK_PROMPT, talkSentence, backSentence } = require('../lib/handoff');
 const { carryRows } = require('../public/projects.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const UUID = '11111111-2222-3333-4444-555555555555';
 
-function setup(dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-talk-')), outside = { list: [] }) {
+function setup(dataDir = tempDir('flaude-talk-'), outside = { list: [] }) {
   let n = 0;
   let clock = 1000;
   const procs = [];

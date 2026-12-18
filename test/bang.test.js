@@ -14,6 +14,7 @@ const { shellBlock, withShell } = require('../lib/bang');
 const { stripContext } = require('../lib/chat');
 const { commandMode, sendsAsCommand } = require('../public/bang.js');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 const BASH = findBash(process.env);
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -24,7 +25,7 @@ const until = async (check, ms = 20000) => {
 };
 
 test('shell: the bash Claude Code uses: the one named in its setting, else Git for Windows\' own', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-bash-'));
+  const dir = tempDir('flaude-bash-');
   const named = path.join(dir, 'bash.exe');
   fs.writeFileSync(named, '');
   assert.equal(findBash({ CLAUDE_CODE_GIT_BASH_PATH: named }, { platform: 'win32' }), named);
@@ -47,7 +48,7 @@ test('shell: output keeps its last lines and counts what was cut', () => {
 });
 
 test('shell: a command runs in the folder, says its exit code, and its output is capped', { skip: !BASH }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-run-'));
+  const dir = tempDir('flaude-run-');
   const ok = await runShell({ bash: BASH, command: 'node -v && pwd', cwd: dir }).done;
   assert.equal(ok.code, 0);
   assert.match(ok.output, /^v\d+/);
@@ -62,7 +63,7 @@ test('shell: a command runs in the folder, says its exit code, and its output is
 });
 
 test('shell: a time limit and a stop end the command and everything it started', { skip: !BASH, timeout: 90000 }, async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-stop-'));
+  const dir = tempDir('flaude-stop-');
   const sleeper = 'node -e "console.log(process.pid); setTimeout(() => {}, 30000)"';
   // Long enough for node to start and say its pid under load: an empty output would read as pid 0, the whole group.
   const timed = runShell({ bash: BASH, command: sleeper, cwd: dir, timeoutMs: 8000 });
@@ -127,7 +128,7 @@ async function boot() {
     runs.push(run);
     return run;
   };
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-bang-'));
+  const dataDir = tempDir('flaude-bang-');
   const app = create({ dataDir, spawnClaude, runShell: fakeShell, checkClaude: async () => 'ok', detectModels: async () => ({ names: [], ask: async () => '' }),
     sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;
@@ -136,7 +137,9 @@ async function boot() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const token = fs.readFileSync(path.join(dataDir, 'door.token'), 'utf8').trim();
   const call = async (url, body, headers = {}) => {
-    const res = await fetch(base + url, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    // "fetch failed" alone says nothing: the reason under it (a reset, a refused connection) goes in the message.
+    const res = await fetch(base + url, body === undefined ? { headers } : { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) })
+      .catch((err) => { throw new Error(`${url}: ${err.message}: ${err.cause ? err.cause.code || err.cause.message : 'no cause'}`); });
     return { status: res.status, body: await res.json() };
   };
   const door = (url, body) => call(url, body, { Authorization: `Bearer ${token}` });
@@ -149,7 +152,7 @@ const settle = (check) => until(check, 10000);
 test('bang route: only a typed ! line in a work tile runs; the output goes with the next sentence', async () => {
   const t = await boot();
   try {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'webshop-'));
+    const dir = tempDir('webshop-');
     const work = (await t.call('/api/new', { cwd: dir })).body.id;
     assert.equal((await t.call('/api/send', { conv: work, text: '!npm test', typed: true })).status, 202);
     assert.equal(t.runs.length, 1);
@@ -180,7 +183,7 @@ test('bang route: only a typed ! line in a work tile runs; the output goes with 
 test('bang route: an untyped ! line, the door, a chat tile, and a quote never run anything', async () => {
   const t = await boot();
   try {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'webshop-'));
+    const dir = tempDir('webshop-');
     const work = (await t.call('/api/new', { cwd: dir })).body.id;
     assert.equal((await t.call('/api/send', { conv: work, text: '!rm -rf x' })).status, 202);
     await settle(() => t.procs.length && t.procs[0].sent.length);
@@ -201,7 +204,7 @@ test('bang route: an untyped ! line, the door, a chat tile, and a quote never ru
 test('bang route: Esc (stop) ends a command that is running, and says so', async () => {
   const t = await boot();
   try {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'webshop-'));
+    const dir = tempDir('webshop-');
     const work = (await t.call('/api/new', { cwd: dir })).body.id;
     await t.call('/api/send', { conv: work, text: '!npm run dev', typed: true });
     assert.deepEqual((await t.call('/api/stop', { id: work })).body, { stopped: true });

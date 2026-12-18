@@ -1,18 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { openAsk, askHtml, startState, askStep, modeName, nextMode, tokenAt, commandsFor, insertPick, diffHtml, heldHint, limitsText, askHint, diffLines } = require('../public/asking.js');
+const { openAsk, askHtml, startState, askStep, modeName, nextMode, tokenAt, commandsFor, insertPick, diffHtml, heldHint, askHint, diffLines } = require('../public/asking.js');
 
-test('asking: the limits in the bar: each window by its plain name, coloured when nearly used up, gone once it has reset', () => {
-  const later = new Date(2026, 11, 15, 14, 0).getTime();
-  const limits = { status: 'allowed', windows: [{ name: 'five_hour', used: 12, resetsAt: later }, { name: 'seven_day', used: 36, resetsAt: later }] };
-  const shown = limitsText(limits, later - 1000);
-  assert.deepEqual([shown.text, shown.level], ['5 小時 12% · 本週 36%', '']);
-  assert.match(shown.title, /本週在 12\/15 14:00 重算/);
-  assert.equal(limitsText({ windows: [{ name: 'seven_day', used: 80, resetsAt: later }] }, 0).level, 'yellow');
-  assert.equal(limitsText({ windows: [{ name: 'seven_day', used: 95, resetsAt: later }] }, 0).level, 'red');
-  assert.deepEqual(limitsText(limits, later + 1), { text: '', title: '', level: '' }, 'a window that has reset says nothing true any more');
-  assert.deepEqual(limitsText(null, 0), { text: '', title: '', level: '' });
-});
 
 const PERMIT = { id: 'i1', kind: 'ask', askId: 'r1', tool: 'Bash', form: 'permit', state: 'open', summary: 'Push', detail: 'git push <origin>', always: '' };
 const EDIT = { id: 'i2', kind: 'ask', askId: 'r2', tool: 'Edit', form: 'permit', state: 'open', summary: 'a.js', detail: '',

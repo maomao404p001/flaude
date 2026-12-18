@@ -13,6 +13,7 @@ const Mark = require('../public/mark.js');
 const { ico, png } = require('../lib/ico');
 const { create } = require('../app');
 const { render } = require('../site/page.js');
+const { tempDir } = require('./fixtures/tmp');
 
 test('the F is the wordmark\'s own letter, pixel for pixel', () => {
   // The wordmark draws two pixels to a character row: its first nine columns are the F.
@@ -59,7 +60,7 @@ test('the same picture as a file for browsers that want one: a PNG inside an .ic
 });
 
 test('the app and the site both have an icon', async () => {
-  const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-favicon-')), checkClaude: async () => 'ok',
+  const app = create({ dataDir: tempDir('flaude-favicon-'), checkClaude: async () => 'ok',
     spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }), detectModels: async () => ({ names: [], ask: async () => '' }),
     sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;

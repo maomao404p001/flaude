@@ -10,6 +10,7 @@ const { claudeArgs } = require('../lib/claude');
 const { createWorkspace } = require('../lib/workspace');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
+const { tempDir } = require('./fixtures/tmp');
 
 // Shapes taken from real runs of claude 2.1.346 (2026-12-13), cut short.
 const WRITE_ASK = { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Write', display_name: 'Write',
@@ -40,7 +41,7 @@ test('rows: what claude asks, says about itself and reports on the control chann
   assert.deepEqual(interpretRow({ type: 'system', subtype: 'background_tasks_changed', tasks: [{ id: 'a' }, { id: 'b' }] }), [{ op: 'tasks', count: 2 }]);
   const limits = interpretRow({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', rateLimitType: 'seven_day',
     unifiedWindows: { five_hour: { utilization: 0.12, resetsAt: 1797170000 }, seven_day: { utilization: 0.36, resetsAt: 1797332400 }, seven_day_overage_included: { utilization: 0.53, resetsAt: 1 } } } });
-  assert.deepEqual(limits, [{ op: 'limits', limits: { status: 'allowed', windows: [{ name: 'five_hour', used: 12, resetsAt: 1797170000000 }, { name: 'seven_day', used: 36, resetsAt: 1797332400000 }] } }]);
+  assert.deepEqual(limits, [{ op: 'limits', limits: { status: 'allowed', windows: [{ name: 'five_hour', used: 12, resetsAt: 1797170000000, out: false }, { name: 'seven_day', used: 36, resetsAt: 1797332400000, out: false }] } }]);
   assert.deepEqual(readLimits({}), null);
 });
 
@@ -154,7 +155,7 @@ function setup(extra = {}) {
   const emit = (type, data) => events.push({ type, data });
   let n = 0;
   let clock = 1000;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-ctl-'));
+  const dir = tempDir('flaude-ctl-');
   const make = () => createWorkspace({
     store: createStore(dir), emit, others: createOthers({ emit }), spawnClaude: claude.spawnClaude, relayAt: 0,
     homeDir: os.tmpdir(), chatDir: '', saveBaton: () => 'baton.md', sessions: { list: async () => [], load: async () => null },
@@ -383,8 +384,11 @@ test('what claude says about itself reaches the tile: its model, its commands, a
   assert.equal(t.ws.snapshot().convs['c-1'].baggage, 13765);
   // The limits of the subscription are the same for every tile.
   t.row(proc, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { seven_day: { utilization: 0.36, resetsAt: 1797332400 } } } });
-  assert.deepEqual(t.of('limits').pop(), { status: 'allowed', windows: [{ name: 'seven_day', used: 36, resetsAt: 1797332400000 }] });
+  assert.deepEqual(t.of('limits').pop(), { status: 'allowed', windows: [{ name: 'seven_day', used: 36, resetsAt: 1797332400000, out: false }] });
   assert.deepEqual(t.ws.snapshot().limits, t.of('limits').pop());
+  // A turn refused for the limit: this tile says until when, in this machine's own time.
+  t.row(proc, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', unifiedWindows: { five_hour: { utilization: 1, resetsAt: new Date(2026, 11, 15, 19, 40).getTime() / 1000 } } } });
+  assert.match(t.items().filter((item) => item.kind === 'line').pop().text, /額度用完了：5 小時的要到 (12\/15 )?19:40 才恢復/);
   // The commands are remembered: after a restart the / menu is there before any claude has been started.
   t.ws.shutdown();
   assert.deepEqual(t.make().commands('c-1'), [{ name: 'compact', description: 'Free up context', hint: '' }]);

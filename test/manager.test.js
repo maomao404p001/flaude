@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const { createManager, parseGit, heavyOf, walkSize } = require('../lib/manager');
 const face = require('../public/fmface.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const DAY = 24 * 3600 * 1000;
 const NOW = new Date(2026, 11, 14, 12, 0).getTime();
@@ -48,7 +49,7 @@ test('manager: the heavy parts are the few top folders that hold most of it', ()
 });
 
 function tree() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fm-'));
+  const root = tempDir('flaude-fm-');
   const shop = path.join(root, 'webshop');
   fs.mkdirSync(path.join(shop, 'node_modules', 'pkg'), { recursive: true });
   fs.writeFileSync(path.join(shop, 'node_modules', 'pkg', 'index.js'), 'x'.repeat(30000));
@@ -108,7 +109,7 @@ test('manager: Alt+X opens the file manager, and the help sheet says so', () => 
 test('manager: a test copy given transcripts of its own lists their folders, though they live in the temp folder', async () => {
   const { createProjects } = require('../lib/projects');
   const crypto = require('crypto');
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmlist-'));
+  const base = tempDir('flaude-fmlist-');
   const shop = path.join(base, 'webshop');
   fs.mkdirSync(shop);
   const slug = path.join(base, 'transcripts', 'fake-webshop');
@@ -143,7 +144,7 @@ async function until(ready) { for (let n = 0; n < 200 && !ready(); n += 1) await
 const rowsOf = (names, base) => names.map((name, n) => ({ cwd: path.join(base, name), name, at: NOW - n * DAY, count: 1 }));
 
 test('manager: sizes go most recently worked first, and the rows he looks at jump the queue', async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmorder-'));
+  const base = tempDir('flaude-fmorder-');
   const held = heldSizes();
   const manager = createManager({ projects: { list: async () => rowsOf(['newest', 'older', 'oldest', 'ancient'], base) }, walled: false, roots: [],
     now: () => NOW, git: async () => ({ none: true }), free: async () => 0, measure: held.measure, sizeWorkers: 1 });
@@ -165,7 +166,7 @@ test('manager: sizes go most recently worked first, and the rows he looks at jum
 });
 
 test('manager: every row has its git state while the sizes are still being measured', async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmgit-'));
+  const base = tempDir('flaude-fmgit-');
   const held = heldSizes();
   const names = Array.from({ length: 12 }, (_, n) => `p${n}`);
   const manager = createManager({ projects: { list: async () => rowsOf(names, base) }, walled: false, roots: [],
@@ -183,8 +184,8 @@ test('manager: every row has its git state while the sizes are still being measu
 });
 
 test('manager: sizes already measured survive a restart even when the pass did not finish', async () => {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmkeep-'));
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmdata-'));
+  const base = tempDir('flaude-fmkeep-');
+  const dataDir = tempDir('flaude-fmdata-');
   const projects = { list: async () => rowsOf(['done1', 'done2', 'cut'], base) };
   const held = heldSizes();
   const before = createManager({ projects, walled: false, roots: [], dataDir, now: () => NOW, git: async () => ({ none: true }), free: async () => 0, measure: held.measure, sizeWorkers: 1 });
@@ -218,7 +219,7 @@ test('manager face: a project inside another is not counted twice in the total',
 });
 
 test('manager: a project inside another is walked once; the outer one shows both', async () => {
-  const outer = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fmnest-'));
+  const outer = tempDir('flaude-fmnest-');
   const inner = path.join(outer, 'apps', 'webshop');
   fs.mkdirSync(inner, { recursive: true });
   fs.writeFileSync(path.join(outer, 'notes.md'), 'x'.repeat(100));
@@ -235,4 +236,11 @@ test('manager: a project inside another is walked once; the outer one shows both
   assert.equal(listed.rows[0].size.bytes, 5100, 'the outer one shows its own bytes and the inner project');
   assert.equal(listed.rows[0].size.done, true);
   assert.equal((await walkSize(outer, () => {}, [inner])).bytes, 100);
+});
+
+test('file manager words: listing until the first answer, then the empty machine is told so, and how to make one', () => {
+  const face = require('../public/fmface');
+  assert.equal(face.noneWords({ loaded: false, total: 0 }), '正在列專案…');
+  assert.match(face.noneWords({ loaded: true, total: 0 }), /還沒有專案.*Alt\+G.*開新專案/);
+  assert.equal(face.noneWords({ loaded: true, total: 3 }), '沒有符合的專案');
 });

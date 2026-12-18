@@ -10,6 +10,7 @@ const { STYLES, styleFor, paint } = require('../public/wall.js');
 const { PRESET, normalise, customOf } = require('../public/bar.js');
 const { rowsOf, moved } = require('../public/thememenu.js');
 const { actionOf } = require('../public/keys.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]).toString('base64');
 const THEMES = [
@@ -140,7 +141,7 @@ test('keys: Alt+T is the theme menu, with Shift the palette before; Alt+P steps 
 });
 
 async function boot() {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-look-'));
+  const dataDir = tempDir('flaude-look-');
   const app = create({ dataDir, spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }), checkClaude: async () => 'ok',
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;

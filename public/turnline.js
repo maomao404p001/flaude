@@ -35,7 +35,8 @@
     if (!bag.querySelector('.gauge')) bag.innerHTML = gaugeHtml();
     // The frame carries the figure alone (shown past the first warning, or on hover); the word is in the tooltip.
     bag.querySelector('.bn').textContent = gauge.figure;
-    bag.title = `${gauge.text}：每說一句，Claude 要重讀的份量。太重的時候會自己接力到新的一場。`;
+    // Its words show on hover and on keyboard focus (public/tip.js), with the figure in front.
+    bag.dataset.tipText = `${gauge.text}。每說一句 Claude 都要重讀的字，越多越慢、越吃額度，太多時會自己接力到新的一場。`;
     bag.querySelector('.gauge i').style.transform = `scaleX(${gauge.fill})`;
     bag.className = `bag${gauge.level === 'ok' ? '' : ` ${gauge.level}`}`;
   }

@@ -9,6 +9,7 @@ const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { readRunning } = require('../lib/running');
 const { lineHint } = require('../public/inbox.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const UUID = '11111111-2222-3333-4444-555555555555';
 const STARTED = 1797120487418;
@@ -93,7 +94,7 @@ test('takeover: work that began there while the process was being looked at is n
 });
 
 test('running: a session file says when its process started', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-run-'));
+  const dir = tempDir('flaude-run-');
   fs.writeFileSync(path.join(dir, '4242.json'), JSON.stringify({ pid: 4242, sessionId: UUID, cwd: 'C:\\p', status: 'idle', startedAt: STARTED }));
   assert.equal(readRunning(dir, () => true)[0].started, STARTED);
   fs.rmSync(dir, { recursive: true });
@@ -128,7 +129,7 @@ function setup({ record = RECORD } = {}) {
   let n = 0;
   let clock = 1000;
   const ws = createWorkspace({
-    newId: () => UUID, store: createStore(fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-take-'))), emit, others: createOthers({ emit }),
+    newId: () => UUID, store: createStore(tempDir('flaude-take-')), emit, others: createOthers({ emit }),
     spawnClaude: claude.spawnClaude, relayAt: 250000, homeDir: 'C:\\home', chatDir: 'C:\\data\\chat', saveBaton: () => 'baton.md',
     sessions: { list: async () => [{ id: UUID, at: 5, title: record.title, cwd: record.cwd, turns: 3, baggage: 70000, level: 'ok', said: '問', reply: '答' }],
       load: async (id) => (id === UUID ? record : null) },

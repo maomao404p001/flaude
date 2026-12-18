@@ -9,6 +9,7 @@ const { createWorkspace } = require('../lib/workspace');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { checkLayout, checkSpace } = require('../lib/http');
+const { tempDir } = require('./fixtures/tmp');
 
 const key = (code, mods = {}) => ({ code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
 const TWO = { 1: { tiles: ['a', 'b'], focus: 'b', full: false }, 3: { tiles: ['c'], focus: 'c', full: true } };
@@ -98,7 +99,7 @@ test('keys: Alt+1..9 is a workspace, with Shift it sends the tile there; bracket
   assert.ok(KEYS.some((row) => row.keys === 'Alt+Shift+1 … 9'));
 });
 
-function setup(dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-spaces-'))) {
+function setup(dataDir = tempDir('flaude-spaces-')) {
   const events = [];
   const emit = (type, data) => events.push({ type, data });
   let n = 0;

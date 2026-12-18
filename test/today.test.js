@@ -12,12 +12,13 @@ const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { createToday, handSentence } = require('../lib/today');
 const { createDayRoutes } = require('../lib/dayroutes');
+const { tempDir } = require('./fixtures/tmp');
 
 const MIN = 60000;
 const at = (date, h, m = 0) => new Date(`${date}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime();
 const D = '2026-12-13';
 
-function setup({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-day-')), start = at(D, 9) } = {}) {
+function setup({ dataDir = tempDir('flaude-day-'), start = at(D, 9) } = {}) {
   const clock = { now: start };
   const events = [];
   const procs = [];
@@ -268,7 +269,7 @@ test('day routes: what comes in is checked at the door', async () => {
 });
 
 test('today: with the machine\'s time record, the day\'s hours are that record\'s: one notion of time for the bar, the board and the card', () => {
-  const store = createStore(fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-day-')));
+  const store = createStore(tempDir('flaude-day-'));
   const clock = { now: at(D, 12) };
   const others = createOthers({ emit: () => {} });
   const ws = { row: () => null, startKept: () => 'c-1' };
@@ -281,7 +282,7 @@ test('today: with the machine\'s time record, the day\'s hours are that record\'
   assert.equal(view.ms, 2 * 60 * 60000);
   assert.deepEqual(view.blocks.map((block) => [block.from, block.ms]), [[9, 60 * 60000]]);
   // A day the record knows nothing of keeps what the page saw.
-  const plain = createToday({ store: createStore(fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-day-'))), workspace: ws, others, emit: () => {}, now: () => clock.now, timeOf: () => null });
+  const plain = createToday({ store: createStore(tempDir('flaude-day-')), workspace: ws, others, emit: () => {}, now: () => clock.now, timeOf: () => null });
   plain.seen();
   clock.now += 2 * 60000;
   plain.seen();

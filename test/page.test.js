@@ -181,6 +181,12 @@ test('page: a tile reads as a terminal window: nothing centred, running words st
   const prose = read('prose.css');
   assert.match(prose, /--measure: \d+ch;/);
   assert.match(prose, /\.thread \.blk[^{]*\{ max-width: var\(--measure\); \}/);
+  // Registered as a length, so a small tool line ends at the same place as the words.
+  assert.match(prose, /@property --measure \{ syntax: "<length>"; inherits: true;/);
+  assert.match(prose, /\.thread \.tool > summary[^{]*\{ max-width: var\(--measure\); \}/);
+  // The working line ends there too, and its seconds never turn onto a second line.
+  assert.match(read('style.css'), /^\.pulse \.col \{[^}]*var\(--measure\)/m);
+  assert.match(read('style.css'), /^\.pulse \.secs \{ flex: none; white-space: nowrap; \}/m);
   // What is drawn may have the whole tile.
   assert.match(prose, /\.thread \.b-table[^{]*\{ max-width: none; \}/);
 });

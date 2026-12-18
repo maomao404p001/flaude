@@ -4,14 +4,18 @@ const path = require('path');
 const { appCommand } = require('../lib/openapp');
 
 const URL = 'http://127.0.0.1:4497';
-/** A machine with these files on it: exists() and readdir() as lib/openapp.js asks them. */
+/**
+ * A machine with these files on it: exists() and readdir() as lib/openapp.js asks them. Its paths are of its own
+ * kind (C:\ is Windows), whatever machine the test runs on.
+ */
 function machine(files) {
-  const all = files.map((file) => path.normalize(file));
+  const { normalize, dirname, basename } = files.some((file) => /^[A-Za-z]:\\/.test(file)) ? path.win32 : path.posix;
+  const all = files.map((file) => normalize(file));
   return {
-    exists: (file) => all.includes(path.normalize(file)),
+    exists: (file) => all.includes(normalize(file)),
     readdir: (dir) => {
-      const inside = all.filter((file) => path.dirname(file) === path.normalize(dir)).map((file) => path.basename(file));
-      const folders = all.filter((file) => path.dirname(path.dirname(file)) === path.normalize(dir)).map((file) => path.basename(path.dirname(file)));
+      const inside = all.filter((file) => dirname(file) === normalize(dir)).map((file) => basename(file));
+      const folders = all.filter((file) => dirname(dirname(file)) === normalize(dir)).map((file) => basename(dirname(file)));
       return [...new Set([...inside, ...folders])];
     },
   };

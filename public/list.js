@@ -11,7 +11,7 @@
   const { rowHtml, headHtml, draftNote } = root.FlaudeListFace;
   const { arrange, resettle, lay, sendState, sendLine, takeLine, lineHint, emptyLine, HOLD_MS, LOST_MS } = root.FlaudeInbox;
   const { hueOf } = root.FlaudePalette;
-  const { listActionOf, prefixActionOf, LIST_HINTS, PREFIX_HINT, PREFIX_EVERYDAY } = root.FlaudeKeys;
+  const { listActionOf, prefixActionOf, LIST_HINTS, PREFIX_HINT, closedHint, PREFIX_EVERYDAY } = root.FlaudeKeys;
   const looksLikePath = (text) => /^(~|\.{1,2}[\\/]|[a-zA-Z]:[\\/]|[\\/])/.test(text.trim());
   const FIND_HINT = '找一場對話，或貼上資料夾路徑在那裡做事';
   const NAME_HINT = '新的名字，Enter 確定（空的就用回原本的）';
@@ -158,7 +158,9 @@
       $('peek-head').innerHTML = headHtml(chosen(), chosen() && justIn === chosen().id);
       drawState();
       $('list-keys').innerHTML = prefix ? `<span>${escapeHtml(PREFIX_HINT(order, { withClosed, hidden }))}</span><span class="dim">${escapeHtml(PREFIX_EVERYDAY.join('　'))}</span>`
-        : LIST_HINTS.map(([keys, does]) => `<span><b>${escapeHtml(keys)}</b> ${escapeHtml(does)}</span>`).join('');
+        : LIST_HINTS.map(([keys, does]) => `<span><b>${escapeHtml(keys)}</b> ${escapeHtml(does)}</span>`).join('')
+          // Closed ones are left out until asked for: the foot says how many, so one closed by accident can be found.
+          + (closedHint(hidden, withClosed) ? `<span class="closed">${escapeHtml(closedHint(hidden, withClosed))}</span>` : '');
     }
 
     /** The chosen one was at work and has stopped: its answer came in while it was looked at. */

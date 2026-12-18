@@ -34,8 +34,11 @@
     return { done, off: state.off || STEPS.every((step) => step.extra || done[step.id]) };
   }
 
+  /** The things offered on this machine: asking the other models only where codex or agy is installed. */
+  const stepsFor = (hasModels) => STEPS.filter((step) => hasModels || !step.extra);
+
   const dismiss = (state) => ({ ...state, off: true });
   const showing = (state) => !state.off;
 
-  return { STEPS, read, did, dismiss, showing };
+  return { STEPS, stepsFor, read, did, dismiss, showing };
 });

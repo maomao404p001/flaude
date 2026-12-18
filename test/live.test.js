@@ -8,7 +8,7 @@ const live = require('../public/live.js');
 
 function loadView() {
   global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'),
-    FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeLive: live };
+    FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: live };
   delete require.cache[require.resolve('../public/view.js')];
   require('../public/view.js');
   const view = global.self.FlaudeView;

@@ -4,8 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createFileRoutes } = require('../lib/fileroutes');
+const { tempDir } = require('./fixtures/tmp');
 
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fileroutes-'));
+const dir = () => tempDir('flaude-fileroutes-');
 
 function routes(over = {}) {
   const said = [];
@@ -114,8 +115,8 @@ test('fileroutes: a sandboxed Html frame (an opaque origin, Origin: null) and an
 test('file routes: the file wall is its own option; @ completion (opts.files) still answers beside it', async () => {
   const http = require('http');
   const { create } = require('../app');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-wall-'));
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-wallwork-'));
+  const dir = tempDir('flaude-wall-');
+  const work = tempDir('flaude-wallwork-');
   fs.writeFileSync(path.join(work, 'cart.js'), 'x');
   const app = create({ dataDir: dir, checkClaude: async () => 'ok', spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }),
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '',

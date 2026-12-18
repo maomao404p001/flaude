@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const md = require('../public/md.js');
 
 function loadView() {
-  global.self = { FlaudeMd: md, FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeLive: require('../public/live.js') };
+  global.self = { FlaudeMd: md, FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js') };
   delete require.cache[require.resolve('../public/view.js')];
   require('../public/view.js');
   const view = global.self.FlaudeView;
@@ -25,7 +25,7 @@ test('a command\'s short output stands under its line; long output that went wel
   assert.equal(short.split('3 passed').length, 2, 'said once, not again inside the fold');
   const long = describe(tool({ result: lines(40) })).html;
   assert.equal(long.includes('<pre class="to'), false);
-  assert.match(long, /<details class="tool">.*<pre>line 1\n/s);
+  assert.match(long, /<details class="tool">.*<pre class="tr">line 1\n/s);
   assert.equal(describe(tool({})).html.includes('<pre class="to'), false, 'still running: nothing to show');
   assert.equal(describe(tool({ result: '' })).html.includes('<pre class="to'), false);
   // Reading a file is not a command: what it read stays behind the click.
@@ -39,7 +39,7 @@ test('output of anything that failed is shown: all of it when short, its end whe
   assert.match(failed, /<pre class="to bad">Exit code 1\n&lt;b&gt;boom&lt;\/b&gt;<\/pre>$/);
   const long = describe(tool({ isError: true, result: lines(40) })).html;
   assert.match(long, /<pre class="to bad"><span class="more">前面還有 28 行，點上面那行看全部<\/span>\nline 29\n[^]*line 40<\/pre>$/);
-  assert.match(long, /<pre>line 1\nline 2\n/, 'the whole of it is inside the fold');
+  assert.match(long, /<pre class="tr bad">line 1\nline 2\n/, 'the whole of it is inside the fold');
   assert.match(describe(tool({ name: 'Read', isError: true, result: 'File does not exist.' })).html, /<pre class="to bad">File does not exist\.<\/pre>$/);
   // A very long single line is cut, not spread over the page.
   const wide = describe(tool({ isError: true, result: 'x'.repeat(5000) })).html;

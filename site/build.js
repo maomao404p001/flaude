@@ -1,7 +1,8 @@
 /**
  * Builds the site into one folder of plain files (GitHub Pages serves it as it is):
  *
- *   index.html, en/index.html   the page, in Traditional Chinese and in English (site/page.js + site/text/)
+ *   index.html, en/index.html   the home page, in Traditional Chinese and in English (site/page.js + site/text/)
+ *   why/, en/why/               why it was made: the scenes, on a page of their own
  *   demo/                       the real front-end (public/), with lib/ bundled to run in the page (core.js)
  *                               behind a canned Claude (site/demo/), so the hero is a Flaude that works
  *   assets/                     pictures
@@ -10,7 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { render } = require('./page');
+const { render, renderWhy } = require('./page');
 const { createThemes } = require('../lib/themes');
 const { ico } = require('../lib/ico');
 const Favicon = require('../public/favicon.js');
@@ -19,7 +20,7 @@ const ROOT = path.join(__dirname, '..');
 const REPO = 'https://github.com/Jeffrey0117/flaude';
 const COMMAND = 'npx github:Jeffrey0117/flaude';
 // What the workspace and a conversation are made of, and the request checks; the rest of lib/ needs a disk or a process.
-const CORE = ['baggage', 'limits', 'testrun', 'rows', 'subagents', 'pickers', 'shell', 'bang', 'queue', 'quota', 'handoff', 'chat', 'claude', 'asks', 'control', 'relay', 'store', 'http', 'conversation', 'others', 'tidy', 'fleet', 'answerkeep', 'workspace', 'today', 'dayroutes', 'timeroutes'];
+const CORE = ['baggage', 'limits', 'testrun', 'rows', 'subagents', 'pickers', 'shell', 'bang', 'queue', 'quota', 'handoff', 'chat', 'claude', 'asks', 'control', 'relay', 'store', 'http', 'conversation', 'others', 'tidy', 'fleet', 'answerkeep', 'tileplace', 'workspace', 'today', 'dayroutes', 'timeroutes'];
 const GLOBALS = { '../public/md.js': 'FlaudeMd', '../public/preview.js': 'FlaudePreview', '../public/spaces.js': 'FlaudeSpaces', '../public/unread.js': 'FlaudeUnread', '../public/day.js': 'FlaudeDay', '../public/offer': 'FlaudeOffer' };
 
 /** lib/ as one script: each module keeps its own require, answered by the bundle, the page's globals or the shims. */
@@ -92,6 +93,11 @@ function build({ out }) {
   fs.writeFileSync(path.join(out, 'index.html'), render(text('zh'), { ...shared, base: '', otherHref: 'en/', demoLang: 'zh' }));
   fs.mkdirSync(path.join(out, 'en'), { recursive: true });
   fs.writeFileSync(path.join(out, 'en', 'index.html'), render(text('en'), { ...shared, base: '../', otherHref: '../', demoLang: 'en' }));
+  // Why it was made, a page of its own in each language, linked from the bar.
+  fs.mkdirSync(path.join(out, 'why'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'why', 'index.html'), renderWhy(text('zh'), { ...shared, base: '../', home: '../', otherHref: '../en/why/', demoLang: 'zh' }));
+  fs.mkdirSync(path.join(out, 'en', 'why'), { recursive: true });
+  fs.writeFileSync(path.join(out, 'en', 'why', 'index.html'), renderWhy(text('en'), { ...shared, base: '../../', home: '../', otherHref: '../../why/', demoLang: 'en' }));
 
   fs.writeFileSync(path.join(out, 'site.css'), fs.readFileSync(path.join(__dirname, 'site.css'), 'utf8') + lightDefault(themes));
   ['site.js', 'noscript.css'].forEach((file) => fs.copyFileSync(path.join(__dirname, file), path.join(out, file)));

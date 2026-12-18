@@ -27,7 +27,7 @@
     if (summary.asking) return { words: 'Claude 在等你回答', stop: false };
     if (summary.doing === 'compacting') return { words: '正在壓縮這場對話', stop: true };
     if (summary.mode === 'relay') return { words: '正在接力到新的一場', stop: true };
-    if (summary.mode === 'pack') return { words: summary.chat ? '正在整理要帶去做事的重點' : '正在寫現況，要帶去旁邊聊', stop: true };
+    if (summary.mode === 'pack') return { words: summary.chat ? '正在整理要帶去做事的重點' : '正在背後整理這場對話', stop: true };
     const step = runningTool(items);
     if (step) return { words: cut(step.summary ? `${step.name} · ${step.summary}` : step.name), stop: true };
     const last = items.filter((item) => !(item.kind === 'tool' && item.asked)).pop();

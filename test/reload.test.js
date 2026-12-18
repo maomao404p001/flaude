@@ -10,8 +10,9 @@ const md = require('../public/md.js');
 const { plain } = require('../public/preview.js');
 const { createOthers } = require('../lib/others');
 const { createStore } = require('../lib/store');
+const { tempDir } = require('./fixtures/tmp');
 
-const tmp = (tag) => fs.mkdtempSync(path.join(os.tmpdir(), `flaude-${tag}-`));
+const tmp = (tag) => tempDir(`flaude-${tag}-`);
 
 test('a tab that is behind reloads itself, but not in the middle of something', () => {
   const behind = { loaded: 'aaa', current: 'bbb', reloadedFor: '', pics: 0, composing: false, sheetOpen: false, idleMs: QUIET_MS };
@@ -152,4 +153,70 @@ test('what a page left behind goes back into a line: the right one, never droppe
   assert.deepEqual(out.tiles, [{ id: 'c-a', text: 'A\nB', quote: null }, { id: 'c-c', text: 'C', quote: null }]);
   assert.deepEqual(out.list, { 'c-d': 'D\n已經打的' });
   assert.equal(out.count, 3);
+});
+
+test('a restart is a quiet word, and trouble is said only when Flaude stays away', () => {
+  const { createAway, AWAY_MS } = require('../public/reload.js');
+  const run = () => {
+    const said = [];
+    let due = null;
+    const away = createAway({ quiet: () => said.push('quiet'), trouble: () => said.push('trouble'),
+      later: (fn, ms) => { due = { fn, ms }; return due; }, cancel: () => { due = null; } });
+    return { said, away, due: () => due };
+  };
+  // Told beforehand: the quiet word, and a connection lost and found again adds nothing.
+  const told = run();
+  told.away.resting();
+  told.away.lost();
+  told.away.lost();
+  assert.deepEqual(told.said, ['quiet']);
+  told.away.back();
+  assert.equal(told.due(), null);
+  // Not told (a crash, --now): nothing for a few seconds, then the trouble, once however often it is tried again.
+  const gone = run();
+  gone.away.lost();
+  const first = gone.due();
+  assert.equal(first.ms, AWAY_MS);
+  gone.away.lost();
+  assert.equal(gone.due(), first, 'trying again does not start the wait over');
+  first.fn();
+  gone.away.lost();
+  assert.deepEqual(gone.said, ['trouble']);
+  // Back, and lost another time: it is said again.
+  gone.away.back();
+  gone.away.lost();
+  gone.due().fn();
+  assert.deepEqual(gone.said, ['trouble', 'trouble']);
+});
+
+test('a page still arriving shows neither an empty desktop nor a half-drawn one', () => {
+  const read = (name) => fs.readFileSync(path.join(__dirname, '..', 'public', name), 'utf8');
+  assert.match(read('index.html'), /<html [^>]*class="arriving"/);
+  // Held back by the stylesheet with an end of its own: without a server the page still shows itself.
+  assert.match(read('style.css'), /^\.arriving body \{ visibility: hidden; animation: arrive 0s [\d.]+s forwards; \}/m);
+  assert.match(read('client.js'), /snapshot\(data\) \{\s*(\/\/[^\n]*\s*)*document\.documentElement\.classList\.remove\('arriving'\)/);
+  // The moment between is in the theme that was chosen: put on before any stylesheet is read.
+  assert.ok(read('index.html').indexOf('src="/early.js"') > 0 && read('index.html').indexOf('src="/early.js"') < read('index.html').indexOf('rel="stylesheet"'));
+  assert.match(read('early.js'), /getItem\('flaude\.theme'\)/);
+  assert.match(read('tiles.js'), /vacant\.hidden = !told \|\| order\.length > 0;/);
+});
+
+test('pages hear that a restart is coming, and try again soon after it', async () => {
+  const dataDir = tmp('rest');
+  const app = create({ dataDir, checkClaude: async () => 'ok', detectModels: async () => ({ names: [], ask: async () => '' }),
+    sessions: { list: async () => [], load: async () => null }, projects: { list: async () => [] } });
+  const server = http.createServer(app.handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  let heard = '';
+  const req = http.get({ host: '127.0.0.1', port, path: '/events' }, (res) => res.on('data', (chunk) => { heard += chunk; }));
+  const until = async (found) => { for (let i = 0; i < 100 && !found(); i += 1) await new Promise((resolve) => setTimeout(resolve, 20)); };
+  try {
+    await until(() => heard.includes('event: snapshot'));
+    assert.match(heard, /^retry: \d{3}\n/);
+    const answered = await fetch(`http://127.0.0.1:${port}/api/rest`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Flaude': 'page' }, body: '{}' });
+    assert.equal(answered.status, 200);
+    await until(() => heard.includes('event: resting'));
+    assert.match(heard, /event: resting\ndata: \{"on":true\}/);
+  } finally { req.destroy(); app.close(); server.close(); }
 });

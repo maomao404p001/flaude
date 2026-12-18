@@ -27,6 +27,33 @@
     return { name, body: above.join('\n').replace(/\s+$/, '') };
   }
 
+  // 回報問題：<one sentence>: a fault of Flaude itself, said by the person, that Claude offers to report (lib/chat-prompt.md).
+  const REPORT_LINE = /^回報問題[:：][ \t]*(\S.{0,299})$/;
+
+  /** @returns {{say:string, body:string}|null} a report offer on the answer's last line, and the answer without it */
+  function reportOfferOf(text) {
+    const lines = String(text || '').replace(/\s+$/, '').split('\n');
+    const found = REPORT_LINE.exec(lines[lines.length - 1].trim());
+    if (!found) return null;
+    const above = lines.slice(0, -1);
+    if (above.filter((line) => /^\s*```/.test(line)).length % 2 === 1) return null;
+    return { say: found[1].trim(), body: above.join('\n').replace(/\s+$/, '') };
+  }
+
+  /** The button: it opens 回報問題 with the sentence already in it; nothing is sent from here. */
+  function reportOfferHtml(offer) {
+    return `<p class="offerp"><button type="button" class="offer rep" data-say="${escape(offer.say)}" disabled><span class="ow">回報這個問題</span><kbd>Alt+Z</kbd></button></p>`;
+  }
+
+  /** Once a conversation: the first report button in a thread can be pressed, any later one is not shown. */
+  function markReports(container) {
+    container.querySelectorAll('.offer.rep').forEach((button, i) => {
+      button.classList.toggle('live', i === 0);
+      button.disabled = i !== 0;
+      button.closest('.offerp').hidden = i !== 0;
+    });
+  }
+
   /**
    * The buttons: the project the answer named (or the picker), and beside it, always, 開新的 (a new project
    * folder, named by him). Only the chat's latest answer has live ones; the rest are shown spent.
@@ -95,7 +122,7 @@
    * projects (`known`, lower case; null until it has been fetched) is offered as the plain 帶去做事.
    */
   function markOffers(container, liveId, known) {
-    container.querySelectorAll('.offer').forEach((button) => {
+    container.querySelectorAll('.offer:not(.rep)').forEach((button) => {
       const isNew = button.classList.contains('new');
       const holder = button.closest('[data-id]');
       const live = Boolean(holder) && holder.dataset.id === liveId;
@@ -109,5 +136,5 @@
     });
   }
 
-  return { offerOf, offerHtml, carryPlan, liveOffer, markOffers, checkNewName, newPath };
+  return { offerOf, offerHtml, carryPlan, liveOffer, markOffers, reportOfferOf, reportOfferHtml, markReports, checkNewName, newPath };
 });

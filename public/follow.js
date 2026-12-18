@@ -49,8 +49,12 @@
 
   const roomFor = ({ view, sentenceTop, contentEnd }) => Math.max(0, Math.round(view - (contentEnd - sentenceTop) - MARGIN));
 
-  /** What is below the view, not counting the empty room: the pill's words, or '' when the end is in sight. */
-  function pillOf({ busy, top, view, height, room }) {
+  /**
+   * What is below the view, not counting the empty room: the pill's words, or '' when the end is in sight.
+   * thinking: Claude has written nothing since his sentence, so there is nothing below to go to.
+   */
+  function pillOf({ busy, thinking = false, top, view, height, room }) {
+    if (busy && thinking) return '';
     if (height - room - top - view <= NEAR) return '';
     return busy ? '↓ 還在寫' : '↓ 到最新';
   }
@@ -69,9 +73,9 @@
 
   /**
    * @param {HTMLElement} scroller @param {HTMLElement} thread its rows are the children with a data-id
-   * @param {{room:HTMLElement, pill:HTMLElement, busy:()=>boolean}} parts
+   * @param {{room:HTMLElement, pill:HTMLElement, busy:()=>boolean, thinking?:()=>boolean}} parts thinking: nothing written since his sentence
    */
-  function create(scroller, thread, { room, pill, busy }) {
+  function create(scroller, thread, { room, pill, busy, thinking = () => false }) {
     let mode = 'end';
     let pinId = '';
     let waitingAfter = null;
@@ -103,7 +107,7 @@
     }
 
     function drawPill() {
-      const words = pillOf({ ...shape(), busy: busy() });
+      const words = pillOf({ ...shape(), busy: busy(), thinking: thinking() });
       pill.hidden = !words;
       if (pill.textContent !== words) pill.textContent = words;
     }

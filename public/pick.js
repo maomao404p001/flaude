@@ -5,22 +5,32 @@
  */
 (function (root) {
   const { escapeHtml } = root.FlaudeMd;
-  const { carryRows, keepAt } = root.FlaudeProjects;
+  const { carryRows, keepAt, startRow, pathRow } = root.FlaudeProjects;
   const { ago, faceOf } = root.FlaudePreview;
   const { PICK_HINTS } = root.FlaudeKeys;
 
-  function rowHtml(row, n, chosen) {
+  // How long typing rests before a typed folder is looked up.
+  const CHECK_MS = 150;
+
+  function rowHtml(row, n, chosen, checked) {
     if (row.kind === 'new') {
+      // Carrying a chat it has its own key (Alt+Shift+G); from Alt+Shift+Enter there is no chat to take along.
+      const says = row.carry ? '建一個新資料夾，取個名字，帶過去做事' : '建一個新資料夾，取個名字，在裡面開一格做事';
       return `<div class="row fresh${chosen ? ' on' : ''}" role="option" data-n="${n}"><span class="face plain">+</span>`
-        + '<div class="rb"><div class="rn">開新專案…</div><div class="ru">建一個新資料夾，取個名字，帶過去做事</div></div><div class="rr"><span class="dim">Alt+Shift+G</span></div></div>';
+        + `<div class="rb"><div class="rn">開新專案…</div><div class="ru">${says}</div></div>${row.carry ? '<div class="rr"><span class="dim">Alt+Shift+G</span></div>' : ''}</div>`;
     }
     if (row.kind === 'back') {
       return `<div class="row${chosen ? ' on' : ''}" role="option" data-n="${n}"><span class="face plain">↩</span>`
         + `<div class="rb"><div class="rn">帶回原本那一格：${escapeHtml(row.name)}</div><div class="ru">${escapeHtml(row.cwd)} · 同一場對話接著做，不另開</div></div></div>`;
     }
-    const side = row.kind === 'path' || (!row.at && !row.count) ? '' : `<div class="rr"><span class="ago dim">${escapeHtml(ago(row.at, Date.now()))} · ${Number(row.count)} 場</span></div>`;
-    return `<div class="row${chosen ? ' on' : ''}${row.home ? ' quiet' : ''}" role="option" data-n="${n}"><span class="face plain">${escapeHtml(row.kind === 'path' ? '+' : row.home ? '~' : faceOf(row.name))}</span>`
-      + `<div class="rb"><div class="rn">${escapeHtml(row.kind === 'path' ? '在這個資料夾做事' : row.name)}</div><div class="ru">${escapeHtml(row.cwd)}</div></div>${side}</div>`;
+    if (row.kind === 'path') {
+      const said = pathRow(row.cwd, checked);
+      return `<div class="row${chosen ? ' on' : ''}${said.state === 'missing' ? ' gone' : ''}" role="option" data-n="${n}"><span class="face plain">${said.state === 'missing' ? '×' : '+'}</span>`
+        + `<div class="rb"><div class="rn">${escapeHtml(said.words)}</div><div class="ru">${escapeHtml(row.cwd)}</div></div></div>`;
+    }
+    const side = !row.at && !row.count ? '' : `<div class="rr"><span class="ago dim">${escapeHtml(ago(row.at, Date.now()))} · ${Number(row.count)} 場</span></div>`;
+    return `<div class="row${chosen ? ' on' : ''}${row.home ? ' quiet' : ''}" role="option" data-n="${n}"><span class="face plain">${escapeHtml(row.home ? '~' : faceOf(row.name))}</span>`
+      + `<div class="rb"><div class="rn">${escapeHtml(row.name)}</div><div class="ru">${escapeHtml(row.cwd)}</div></div>${side}</div>`;
   }
 
   /** @param {{get:Function, onNotice:(message:string)=>void, onClose:()=>void}} deps */
@@ -35,19 +45,23 @@
     let back = null;
     // 開新的…: offered as the first row when a chat's conclusion is carried; chosen, it opens the name sheet.
     let fresh = null;
+    let carrying = false;
+    // Typed folders and whether they are there, as the server said: {path: {ok, error}}.
+    let checks = {};
+    let checking = 0;
 
     const isOpen = () => !$('pick').hidden;
 
-    // Enter alone still goes where it went before 開新的 was a row: the row after it.
-    const startAt = () => (fresh && !find.value.trim() ? 1 : 0);
-    const rowsNow = () => (fresh && !find.value.trim() ? [{ kind: 'new' }] : []).concat(carryRows(all, find.value, back));
+    // Enter alone goes to the latest project, after 開新專案; on a machine with none yet, to 開新專案 itself.
+    const startAt = () => startRow({ fresh: Boolean(fresh), typed: find.value, projects: all, back: Boolean(back) });
+    const rowsNow = () => (fresh && !find.value.trim() ? [{ kind: 'new', carry: carrying }] : []).concat(carryRows(all, find.value, back));
 
     function draw() {
       rows = rowsNow();
       at = Math.min(at, Math.max(0, rows.length - 1));
       const none = !loaded && !rows.length ? '正在找這台電腦做過事的專案…'
         : all.length === 0 ? '這台電腦還沒有在哪個專案裡做過事。貼上一個資料夾的路徑，就從那裡開始。' : '沒有符合的專案。貼上資料夾的路徑也可以。';
-      $('pick-rows').innerHTML = rows.length ? rows.map((row, n) => rowHtml(row, n, n === at)).join('') : `<div class="none">${none}</div>`;
+      $('pick-rows').innerHTML = rows.length ? rows.map((row, n) => rowHtml(row, n, n === at, checks[row.cwd] || null)).join('') : `<div class="none">${none}</div>`;
       const on = $('pick-rows').querySelector('.on');
       if (on) on.scrollIntoView({ block: 'nearest' });
     }
@@ -64,8 +78,9 @@
      * @param {{title:string, onPick:(cwd:string, row:object)=>void, back?:object|null}} what the words on the frame, what to do
      *   with the folder chosen, and the work conversation offered first when a chat goes back to where it came from
      */
-    async function open({ title, onPick: then, back: first = null, fresh: onFresh = null }) {
+    async function open({ title, onPick: then, back: first = null, fresh: onFresh = null, carry = true }) {
       onPick = then;
+      carrying = carry;
       back = first;
       fresh = onFresh;
       $('pick-cap').textContent = title;
@@ -84,11 +99,28 @@
       draw();
     }
 
-    function choose() {
+    /** A typed folder is asked about once typing rests; its row then says whether it is there. */
+    function checkTyped() {
+      clearTimeout(checking);
+      const row = rows.find((one) => one.kind === 'path');
+      if (!row || checks[row.cwd]) return;
+      checking = setTimeout(async () => {
+        try { checks = { ...checks, [row.cwd]: await get(`/api/isfolder?path=${encodeURIComponent(row.cwd)}`) }; } catch { return; }
+        if (isOpen()) draw();
+      }, CHECK_MS);
+    }
+
+    async function choose() {
       const row = rows[at];
       const then = onPick;
       const making = fresh;
       if (!row || !then) return;
+      // A folder that is not there: Enter does nothing, the sheet stays with what he typed and its row says why.
+      if (row.kind === 'path') {
+        const said = checks[row.cwd] || await get(`/api/isfolder?path=${encodeURIComponent(row.cwd)}`).catch(() => null);
+        checks = said ? { ...checks, [row.cwd]: said } : checks;
+        if (said && !said.ok) { draw(); return; }
+      }
       close();
       if (row.kind === 'new') making();
       else then(row.cwd, row);
@@ -108,7 +140,7 @@
       return event.altKey;
     }
 
-    find.addEventListener('input', () => { at = startAt(); draw(); });
+    find.addEventListener('input', () => { at = startAt(); draw(); checkTyped(); });
     $('pick-rows').addEventListener('click', (event) => {
       const el = event.target.closest('.row');
       if (!el) return;

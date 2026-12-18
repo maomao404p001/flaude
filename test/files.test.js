@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createFiles, rank, withFolders, readGitList, GIT_ARGS } = require('../lib/files');
+const { tempDir } = require('./fixtures/tmp');
 
 test('files: git is asked for names as they are, so a name that is not ASCII is found', () => {
   // Without -z git writes such a name quoted and escaped ("\346\226\207..."), which is no path.
@@ -29,7 +30,7 @@ test('files: folders are offered too, each once', () => {
 });
 
 test('files: a folder that is not a git repository is walked, without what is never wanted', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-files-'));
+  const dir = tempDir('flaude-files-');
   const put = (rel) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), 'x'); };
   ['a.txt', 'src/b.js', 'src/deep/c.js', 'node_modules/x/index.js', '.git/config', '.env'].forEach(put);
   let asked = 0;

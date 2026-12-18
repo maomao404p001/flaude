@@ -1,0 +1,10 @@
+{
+  "name": "new-site",
+  "says": "開一個新的靜態網站：首頁、樣式表、manifest 的骨架",
+  "params": [
+    { "name": "name", "kind": "text", "hint": "短名字，英文小寫和連字號，例如 tea-house" },
+    { "name": "title", "kind": "text", "hint": "網站的名字，例如 山上茶屋" }
+  ],
+  "where": "還沒有 index.html 的資料夾",
+  "made": "2026-12-15T00:00:00.000Z"
+}

@@ -4,6 +4,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { withBlockEdit, checkBlockEdit, fileNameOf, docOf, saveAnswerFile, withEditsIn, EDITS_MAX, EDIT_MAX } = require('../lib/answerkeep');
+const { tempDir } = require('./fixtures/tmp');
 
 test('answerkeep: a block edit is kept by answer and block; null takes it back; the oldest go past the cap', () => {
   let edits = withBlockEdit({}, 'i1-3:0', 'npm test');
@@ -46,7 +47,7 @@ test('answerkeep: the file says when, where and what was asked, then the answer 
 });
 
 test('answerkeep: a save never overwrites: the same name again is numbered', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-keep-'));
+  const dir = tempDir('flaude-keep-');
   const at = new Date(2026, 11, 14, 9, 30);
   const one = saveAnswerFile(dir, { text: 'Same start', question: 'q', project: 'p', at });
   const two = saveAnswerFile(dir, { text: 'Same start', question: 'q', project: 'p', at });
@@ -60,7 +61,7 @@ test('answerkeep: the workspace keeps block edits and saved answers with the con
   const { createWorkspace } = require('../lib/workspace');
   const { createStore } = require('../lib/store');
   const { createOthers } = require('../lib/others');
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-keepws-'));
+  const dataDir = tempDir('flaude-keepws-');
   const boot = () => {
     const events = [];
     const emit = (type, data) => events.push({ type, data });

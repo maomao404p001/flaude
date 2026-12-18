@@ -56,6 +56,8 @@
     let at = 0;
     let timer = null;
     let opened = 0;
+    // Whether the server has answered since the sheet opened: before that, no rows means "not yet", not "none".
+    let loaded = false;
 
     const isOpen = () => !$('fm').hidden;
 
@@ -65,9 +67,9 @@
       at = Math.min(at, Math.max(0, rows.length - 1));
       $('fm-top').textContent = all.length ? Face.topLine(all, free, now) : '';
       const roots = rootsOf(all);
-      $('fm-cap').textContent = `檔案 · ${roots.slice(0, 2).join(' · ') || '還沒有專案'}`;
+      $('fm-cap').textContent = roots.length ? `檔案 · ${roots.slice(0, 2).join(' · ')}` : '檔案';
       $('fm-rows').innerHTML = rows.length ? rows.map((row, n) => rowHtml(row, n, n === at, now, roots[0])).join('')
-        : `<div class="none">${all.length ? '沒有符合的專案' : '正在列專案…'}</div>`;
+        : `<div class="none">${escapeHtml(Face.noneWords({ loaded, total: all.length }))}</div>`;
       const on = $('fm-rows').querySelector('.row.on');
       if (on) on.scrollIntoView({ block: 'nearest' });
     }
@@ -86,6 +88,7 @@
       let answer;
       try { answer = await get(`/api/manager${query ? `?${query}` : ''}`); } catch (err) { onNotice(err.message); return; }
       if (!isOpen()) return;
+      loaded = true;
       all = answer.rows;
       free = answer.free;
       draw();
@@ -99,6 +102,7 @@
       opened = performance.now();
       find.value = '';
       at = 0;
+      loaded = false;
       $('fm-keys').innerHTML = KEYS.map(([keys, does]) => `<span><b>${escapeHtml(keys)}</b> ${escapeHtml(does)}</span>`).join('');
       $('fm').hidden = false;
       draw();

@@ -37,5 +37,26 @@
     return back && !String(typed).trim() ? [{ kind: 'back', id: back.id, name: back.name, cwd: back.cwd }].concat(rows) : rows;
   }
 
-  return { rowsFor, carryRows, looksLikePath, baseName, keepAt };
+  /**
+   * The row Enter alone means when the picker opens: on a machine with no project yet that is 開新專案 (the
+   * home folder is no place to start work in), else the way back or the latest project, after 開新專案.
+   * @param {{fresh:boolean, typed:string, projects:object[], back?:boolean}} what
+   */
+  function startRow({ fresh, typed, projects, back = false }) {
+    if (!fresh || String(typed || '').trim()) return 0;
+    const any = back || (projects || []).some((project) => !project.home);
+    return any ? 1 : 0;
+  }
+
+  /**
+   * What a typed folder's row says: while it is being looked up it is offered; one that is not there says so,
+   * and Enter does nothing with it.
+   * @param {{ok:boolean, error?:string}|null} checked the server's answer, null while it is asked
+   */
+  function pathRow(typed, checked) {
+    if (!checked || checked.ok) return { state: checked ? 'there' : 'checking', words: '在這個資料夾做事' };
+    return { state: 'missing', words: checked.error === '找不到這個資料夾' ? '沒有這個資料夾' : checked.error };
+  }
+
+  return { rowsFor, carryRows, looksLikePath, baseName, keepAt, startRow, pathRow };
 });

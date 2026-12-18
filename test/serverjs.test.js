@@ -8,15 +8,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
 const os = require('os');
 const path = require('path');
 
-const freePort = () => new Promise((resolve, reject) => {
-  const probe = net.createServer();
-  probe.on('error', reject);
-  probe.listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
-});
+// Not a port another test's server can be handed at the same time (test/fixtures/port.js).
+const { quietPort: freePort } = require('./fixtures/port');
+const { tempDir } = require('./fixtures/tmp');
 
 /** A claude that says its version and otherwise waits quietly: no turn is ever taken here. */
 function standInClaude(dir) {
@@ -27,7 +24,7 @@ function standInClaude(dir) {
 }
 
 async function startServer() {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-serverjs-'));
+  const scratch = tempDir('flaude-serverjs-');
   const bin = path.join(scratch, 'bin');
   const dataDir = path.join(scratch, 'data');
   const work = path.join(scratch, 'webshop');
@@ -39,7 +36,7 @@ async function startServer() {
   const env = { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH || process.env.Path || ''}`, FLAUDE_PORT: String(port), FLAUDE_DATA_DIR: dataDir, FLAUDE_NO_BROWSER: '1' };
   ['FLAUDE_REAL_SESSIONS', 'FLAUDE_REAL_FILES', 'FLAUDE_FILES_ROOT', 'FLAUDE_NEW_ROOT', 'FLAUDE_TRANSCRIPTS_DIR'].forEach((name) => { delete env[name]; });
   delete env.Path;
-  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   let said = '';
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`server.js did not start: ${said}`)), 15000);
@@ -50,7 +47,16 @@ async function startServer() {
   });
   const base = `http://127.0.0.1:${port}`;
   const stopped = new Promise((resolve) => child.on('exit', resolve));
-  return { base, work, dataDir, stop: () => { child.kill(); return stopped; } };
+  // Stopped the way its supervisor stops it, by letting go of the channel, so it runs its own stop: a kill on
+  // Windows ends it with its pid file left and its folders perhaps still held, and the scratch area stays behind.
+  const stop = async () => {
+    if (child.connected) child.disconnect();
+    const late = setTimeout(() => child.kill(), 15000);
+    await stopped;
+    clearTimeout(late);
+    assert.equal(fs.existsSync(path.join(dataDir, 'flaude.pid')), false, 'it ran its own stop');
+  };
+  return { base, work, dataDir, stop };
 }
 
 test('server.js: each family of routes answers as wired by the real server', { timeout: 60000 }, async () => {
@@ -86,6 +92,31 @@ test('server.js: each family of routes answers as wired by the real server', { t
     fs.writeFileSync(path.join(server.dataDir, 'installed-secrets.json'), '{"KEY":"not-real"}');
     assert.equal((await json(`/api/file?path=${encodeURIComponent(path.join(server.dataDir, 'installed-secrets.json'))}`, { headers: { 'x-flaude': 'page' } })).status, 403, 'the secrets file, though inside the copy\'s own folder');
     assert.equal((await json(`/api/file?path=${encodeURIComponent(path.join(server.work, 'cart.js'))}`, { headers: { 'x-flaude': 'page' } })).status, 403, 'a test copy is walled to its own folder');
+    // The action system: the library; a sentence from the tile's line is run as an action only on the person's Enter and only from this page; the tools only by a key Flaude gave.
+    const actions = await json('/api/actions');
+    assert.equal(actions.status, 200, 'the action library');
+    assert.ok(actions.body.actions.some((one) => one.name === 'css-color' && one.used === 0), 'the starters are there on a first run');
+    fs.writeFileSync(path.join(server.work, 'site.css'), ':root { --accent: red; }\n');
+    const run = { id, text: '把 --accent 換成 #2563eb' };
+    assert.equal((await post('/api/actions/line', run)).status, 403, 'a sentence is an action only on a person\'s Enter');
+    const hostile = await json('/api/actions/line', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' }, body: JSON.stringify({ ...run, typed: true }) });
+    assert.equal(hostile.status, 403, 'another site\'s page cannot run one');
+    assert.equal(fs.readFileSync(path.join(server.work, 'site.css'), 'utf8'), ':root { --accent: red; }\n');
+    const asked = await post('/api/actions/line', { id, text: '主色為什麼是紅的', typed: true });
+    assert.deepEqual([asked.status, asked.body.ran], [200, false], 'a question is left to Claude');
+    const ran = await post('/api/actions/line', { ...run, typed: true });
+    assert.equal(ran.status, 200, JSON.stringify(ran.body));
+    assert.equal(ran.body.ran, true, JSON.stringify(ran.body));
+    assert.equal(fs.readFileSync(path.join(server.work, 'site.css'), 'utf8'), ':root { --accent: #2563eb; }\n');
+    const ledger = await json(`/api/ledger?id=${id}`);
+    assert.equal(ledger.status, 200, 'the project\'s ledger');
+    assert.deepEqual(ledger.body.lines.map((line) => [line.action, line.said, line.changed]), [['css-color', '把 --accent 換成 #2563eb', ['site.css']]]);
+    // The card is in the thread, and its key takes the run back.
+    assert.equal((await post('/api/actions/undo', { id, item: ran.body.item })).status, 403, 'only on the person\'s own key');
+    const back = await post('/api/actions/undo', { id, item: ran.body.item, typed: true });
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    assert.equal(fs.readFileSync(path.join(server.work, 'site.css'), 'utf8'), ':root { --accent: red; }\n');
+    assert.equal((await post('/tool/act', { key: 'not-a-key', tool: 'Act', args: { name: 'css-color', params: { from: '--accent', color: 'red' } } })).status, 403, 'the tools answer only a claude process of Flaude\'s');
     const editor = await fetch(`${base}/editor.html`);
     assert.equal(editor.status, 200);
     assert.match(editor.headers.get('content-security-policy'), /style-src 'self' 'unsafe-inline'.*worker-src 'self'/);

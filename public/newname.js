@@ -47,9 +47,18 @@
     return parts.length > 2 ? `${parts[0]}${sep}…${sep}${parts[parts.length - 1]}${sep}` : base;
   }
 
+  /** The parent as it is shown: from ~ when it is in the home folder, so it is plain where that is. */
+  function fromHome(parent, sep, home) {
+    const plain = parent.replace(/[\\/]+$/, '');
+    const root = String(home || '').replace(/[\\/]+$/, '');
+    const same = (a, b) => (sep === '\\' ? a.toLowerCase() === b.toLowerCase() : a === b);
+    const under = root && plain.length > root.length && /[\\/]/.test(plain[root.length]) && same(plain.slice(0, root.length), root);
+    return under ? `~${plain.slice(root.length)}${sep}` : `${plain}${sep}`;
+  }
+
   /** What the line under the field shows: the parent (shortened), then the name; an empty name is not an error. */
-  function pathView(parent, sep, raw) {
-    const base = parent ? shortParent(`${parent.replace(/[\\/]+$/, '')}${sep}`, sep) : '';
+  function pathView(parent, sep, raw, home = '') {
+    const base = parent ? shortParent(fromHome(parent, sep, home), sep) : '';
     if (!parent) return { parent: '', name: '', state: 'bad', error: offer.newPath('', sep, raw).error };
     if (!String(raw || '').trim()) return { parent: base, name: '', state: 'empty' };
     const shown = offer.newPath(parent, sep, raw);

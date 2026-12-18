@@ -226,9 +226,10 @@ $$
   /**
    * @param {string} lang 'en', or anything else for Traditional Chinese
    * @param {number} now
+   * @param {{embed?:boolean}} [view] embed: the frame on the site's page, two tiles side by side
    * @returns everything the demo's server starts with and answers with
    */
-  function make(lang, now) {
+  function make(lang, now, { embed = false } = {}) {
     const t = lang === 'en' ? EN : ZH;
     const convs = [
       conv('c-web', { name: t.names.web, slot: 0, chat: false, cwd: project('webshop'), items: webItems(t), turns: 14, baggage: 92000, era: 1, at: now }),
@@ -242,7 +243,7 @@ $$
     ];
     return {
       home: HOME,
-      workspace: { tiles: ['c-web', 'c-sse', 'c-sql'], focus: 'c-sse', full: false, workDir: HOME,
+      workspace: { tiles: embed ? ['c-web', 'c-sse'] : ['c-web', 'c-sse', 'c-sql'], focus: 'c-sse', full: false, workDir: HOME,
         convs: Object.fromEntries(convs.map((one) => [one.id, one.meta])) },
       states: Object.fromEntries(convs.map((one) => [one.id, one.state])),
       projects: [['webshop', 0.4, 31], ['reports', 5, 12], ['members', 26, 86], ['notes', 72, 4], ['landing-page', 200, 9]]

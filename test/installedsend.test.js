@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const { createInstalledSend, choicesOf } = require('../lib/installedsend');
 const { createInstalledList } = require('../lib/installed');
+const { tempDir } = require('./fixtures/tmp');
 
 const POSTER = {
   name: 'Poster', mark: 'P',
@@ -14,7 +15,7 @@ const POSTER = {
 };
 
 function setup(answers) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-installedsend-'));
+  const dataDir = tempDir('flaude-installedsend-');
   fs.writeFileSync(path.join(dataDir, 'installed.json'), JSON.stringify({ things: [POSTER, { name: 'Docs', open: 'https://example.com/' }] }));
   const calls = [];
   const lit = [];

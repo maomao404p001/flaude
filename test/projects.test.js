@@ -12,6 +12,7 @@ const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { checkCarry } = require('../lib/http');
 const { HANDOFF_PROMPT } = require('../lib/handoff');
+const { tempDir } = require('./fixtures/tmp');
 
 const key = (code, mods = {}) => ({ code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods });
 const UUIDS = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333',
@@ -19,7 +20,7 @@ const UUIDS = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-
 
 /** A Claude config `projects/` folder with transcripts whose rows say which folder they ran in. */
 function claudeDir(projects) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-projects-'));
+  const dir = tempDir('flaude-projects-');
   projects.forEach(({ slug, cwd, files }) => {
     fs.mkdirSync(path.join(dir, slug));
     files.forEach(({ id, at }) => {
@@ -59,10 +60,10 @@ test('projects: a folder that is gone is not offered, and a folder with nothing 
 });
 
 test('projects: the chat folder of any Flaude on this machine is not a project', async () => {
-  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-otherdata-'));
+  const data = tempDir('flaude-otherdata-');
   fs.mkdirSync(path.join(data, 'chat'));
   fs.writeFileSync(path.join(data, 'workspace.json'), '{}');
-  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-plain-'));
+  const plain = tempDir('flaude-plain-');
   fs.mkdirSync(path.join(plain, 'chat'));
   const dir = claudeDir([
     { slug: 'a', cwd: path.join(data, 'chat'), files: [{ id: UUIDS[0], at: 9000000 }] },
@@ -106,7 +107,7 @@ test('welcome: each thing ticks off when it is done, and the list is gone for go
 test('keys: Alt+G takes a chat to work; the sheet is grouped by what one wants to do, in plain words', () => {
   assert.deepEqual(actionOf(key('KeyG', { altKey: true })), { name: 'carry' });
   assert.deepEqual(actionOf(key('Enter', { altKey: true, shiftKey: true })), { name: 'work' });
-  assert.deepEqual(KEY_GROUPS.map((group) => group.title), ['今天', '說話', '問其他模型', 'Claude 問你的時候', '格子', '工作區', '做事', '裝好的', '外觀']);
+  assert.deepEqual(KEY_GROUPS.map((group) => group.title), ['說話', '格子', '工作區', '做事', 'Claude 問你的時候', '問其他模型', '裝好的', '外觀', '今天'], 'talking and tiles first (docs/first-day.md)');
   assert.deepEqual(actionOf(key('KeyI', { altKey: true })), { name: 'others' });
   assert.deepEqual(actionOf(key('KeyC', { altKey: true })), { name: 'bring' });
   // The foot names the key that asks the other models only where there are any; the way to all keys stays last.
@@ -118,13 +119,13 @@ test('keys: Alt+G takes a chat to work; the sheet is grouped by what one wants t
   assert.equal(withModels.length, HINTS.length);
   assert.equal(withModels.some(([keys]) => keys === 'Alt+L'), false);
   assert.deepEqual(KEYS, KEY_GROUPS.flatMap((group) => group.rows));
-  assert.ok(KEY_GROUPS[6].rows.some((row) => row.keys === 'Alt+G'));
-  assert.ok(KEY_GROUPS[6].rows.some((row) => row.keys === 'Alt+Shift+Enter' && row.does.includes('專案')));
+  assert.ok(KEY_GROUPS.find((group) => group.title === '做事').rows.some((row) => row.keys === 'Alt+G'));
+  assert.ok(KEY_GROUPS.find((group) => group.title === '做事').rows.some((row) => row.keys === 'Alt+Shift+Enter' && row.does.includes('專案')));
   const words = KEYS.concat(HINTS.map(([keys, does]) => ({ keys, does }))).map((row) => row.does).join(' ');
   assert.equal(/session|token|cwd|relay|skill/i.test(words), false);
 });
 
-function setup(dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-carry-'))) {
+function setup(dataDir = tempDir('flaude-carry-')) {
   const events = [];
   const emit = (type, data) => events.push({ type, data });
   let n = 0;
@@ -158,7 +159,7 @@ test('handoff: the chat is asked out of sight, a work tile opens in the project 
   const done = await going;
   const snap = t.ws.snapshot();
   assert.deepEqual([snap.tiles, snap.focus], [['c-h1', done.id], done.id]);
-  assert.deepEqual([snap.convs[done.id].chat, snap.convs[done.id].cwd, snap.convs[done.id].name], [false, 'C:\\code\\shop', '首頁要不要加快取']);
+  assert.deepEqual([snap.convs[done.id].chat, snap.convs[done.id].cwd, snap.convs[done.id].name], [false, 'C:\\code\\shop', 'shop · 從「首頁要不要加快取」帶來'], 'named by its project, not a second row with the chat\'s name');
   const work = snap.items[done.id];
   assert.deepEqual(work.map((item) => item.kind), ['line', 'user']);
   assert.equal(work[0].text, `從聊天帶來 · 聊了 1 回合、行李 3 萬，只帶 ${HANDOFF.length} 字過來`);
@@ -236,7 +237,7 @@ test('picker: a path copied with its quotes is still a path; the row chosen stay
 });
 
 test('http: taking a chat to work names the chat and an existing folder', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-carry-dir-'));
+  const dir = tempDir('flaude-carry-dir-');
   assert.deepEqual(checkCarry({ id: 'c-abc', cwd: dir }), { ok: true, value: { id: 'c-abc', cwd: dir, back: false } });
   assert.equal(checkCarry({ id: 'c-abc', cwd: path.join(dir, 'missing') }).ok, false);
   assert.equal(checkCarry({ id: '../x', cwd: dir }).ok, false);
@@ -248,7 +249,7 @@ test('http: taking a chat to work names the chat and an existing folder', () => 
 
 /** Real folders for the clean-list tests, with `tmp` pointed elsewhere so they are not taken for scratch. */
 function tree() {
-  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-tree-'));
+  const base = tempDir('flaude-tree-');
   const mk = (...parts) => { const dir = path.join(base, ...parts); fs.mkdirSync(dir, { recursive: true }); return dir; };
   return { base, mk };
 }
@@ -317,7 +318,7 @@ test('projects: a folder that is not a full path is listed as it is, never looke
 
 test('projects: with nearby, a folder beside a used project can be picked though Claude never ran in it', async () => {
   const fsx = require('fs'); const osx = require('os'); const pathx = require('path');
-  const base = fsx.mkdtempSync(pathx.join(osx.tmpdir(), 'flaude-near-'));
+  const base = tempDir('flaude-near-');
   const kept = pathx.join(base, 'code'); const dir = pathx.join(base, 'transcripts');
   ['used', 'never', '.hidden', 'node_modules'].forEach((name) => fsx.mkdirSync(pathx.join(kept, name), { recursive: true }));
   fsx.mkdirSync(pathx.join(dir, 'slug'), { recursive: true });

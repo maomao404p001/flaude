@@ -7,6 +7,7 @@ const path = require('path');
 const Recall = require('../public/recall.js');
 const { createTyped } = require('../lib/typed');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 test('up brings back what was typed, older each time; down comes back to what was being typed', () => {
   const entries = ['第一句', '第二句', '第三句'];
@@ -65,7 +66,7 @@ test('which key recalls: plain arrows in a tile, Ctrl with the arrow where arrow
 });
 
 test('what was typed is kept in the data folder, by line, and survives a start', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-typed-'));
+  const dir = tempDir('flaude-typed-');
   const typed = createTyped(dir);
   assert.deepEqual(typed.all(), { tile: [], list: [], day: [] });
   typed.add('tile', '格子裡的一句');
@@ -77,7 +78,7 @@ test('what was typed is kept in the data folder, by line, and survives a start',
 });
 
 test('app: the page records a line as it is entered and reads them all back', async () => {
-  const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-typed-app-')), spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }), checkClaude: async () => 'ok',
+  const app = create({ dataDir: tempDir('flaude-typed-app-'), spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }), checkClaude: async () => 'ok',
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null } });
   await app.ready;
   const server = http.createServer(app.handler);

@@ -250,6 +250,14 @@ The server knows what each open page runs: a tab gives its stamp when it opens t
 (`/events?stamp=`), `GET /api/busy` carries `pages: { open, behind }` (a tab that gave none counts as
 behind), and `flaude status` prints `pages: 2 open, 1 behind`.
 
+A restart as the page shows it (2026-12-15; before, it said the server was gone, then drew the empty desktop's
+clock, then the tiles). `POST /api/rest` tells the open pages (`resting`), which say `正在重新啟動，一下就回來`; a lost
+stream is tried again after half a second (`retry: 500`), and `連不到 Flaude` is said only after 6 s away
+(`createAway`, `public/reload.js`). A page that loads draws only the desk's colour until the first snapshot
+(`html.arriving`, at most 0.8 s), in the theme kept in this browser (`public/early.js`; without it the moment was
+the first theme's, black between two light pictures), and no tile counts as an empty
+workspace only once the server has said what is open.
+
 Is anything at work: `GET /api/busy` → { atWork, queued, asking, resting, convs: [{ id, name, mode,
 queued, asking }] } (a conversation counts while its turn runs or a sentence waits its turn); `flaude
 status` prints it (`--json` for a program; exit 3 when not running). `flaude stop` and `flaude restart`
@@ -535,6 +543,11 @@ unfinished. All of it is CSS (`public/style.css`, `public/prose.css`); the page'
   rule may run to the tile's edge; a code block is as wide as the measure and grows only when its own
   lines are longer. In two, three or four tiles and in the left-to-right layout every tile is narrower
   than the measure, so nothing changes there but the gutter.
+- **Narrower, and the tool lines with it (2026-12-15).** `--measure` is now 84 columns (about 48 Chinese
+  letters): in daily use a 918 px tile never reached 124, so its lines ran edge to edge and read as too wide.
+  Tool lines, sub-agents, test bars, the person's own block and the working line end at the same place.
+  `--measure` is registered as a length (`@property`), or each smaller line would end at 84 of its own letters.
+  The working line's seconds no longer turn onto a second line: the description is cut instead.
 - **The relay rule** has its notch near the left edge, where the words begin, and runs out to the right.
 - **The quote** is one line over the prompt: a half block `▌` in the tile's colour stands in the
   prompt's column, the words start where typing starts, Markdown's marks are taken off
@@ -588,7 +601,7 @@ shape is passed over. A later version may differ: this table is to be measured a
 | `!command` | **no**, seen: `! echo hi` went to the model as a sentence (it ran Bash itself) | Built by Flaude itself (2026-12-14): see "The `!` line" below. |
 | What it is doing: tools, edits | yes: `tool_use` and `tool_result` rows | One quiet line a tool; Edit and Write as a diff (`+n -m`, open when short); long output stays folded. |
 | Todo list | **no** in what was seen: the tool list `init` reports in 2.1.346 has no `TodoWrite` and no task-list tool (`Task` there starts a subagent) | Nothing to draw. If a later version lists one, it will show as tool lines. |
-| Subagents, background tasks | yes, seen (2026-12-14): `system/task_started` (tool_use_id, description, subagent_type, is_backgrounded: every Agent call ran in the background in this version), `task_progress` (a phrase for what it does now, its tool count), its own rows with `parent_tool_use_id`, `task_updated` and `task_notification` (status, duration, the hand-back report); `background_tasks_changed {tasks}` | `背景 n` in the title. Under the Agent tool line, one quiet indented line per sub-agent (`lib/subagents.js`, `public/agents.js`): its kind, what it does now, the seconds counting, then `完成` / `失敗` / `停了` with the start of its report; a click shows its last five tool calls. Its claude going away marks a running one stopped. Not seen: a failed or stopped one (the words `failed`, `killed` are read as such, unverified); agent teams (Flaude's claude runs without them). |
+| Subagents, background tasks | yes, seen (2026-12-14): `system/task_started` (tool_use_id, description, subagent_type, is_backgrounded: every Agent call ran in the background in this version), `task_progress` (a phrase for what it does now, its tool count), its own rows with `parent_tool_use_id`, `task_updated` and `task_notification` (status, duration, the hand-back report); `background_tasks_changed {tasks}` | `背景 n` in the title. Under the Agent tool line, one quiet indented line per sub-agent (`lib/subagents.js`, `public/agents.js`): its kind, what it does now, the seconds counting, then `完成` / `失敗` / `停了` with the start of its report; a click shows its last five tool calls. Its claude going away marks a running one stopped. A command (Bash, PowerShell) comes on the same rows but its own line already says it all, so nothing stands under it, except one in the background that still runs, failed or was stopped: `背景 還在跑` with its seconds. Not seen: a failed or stopped one (the words `failed`, `killed` are read as such, unverified); agent teams (Flaude's claude runs without them). |
 | Context size | yes: usage on every assistant row; `control_request get_context_usage` also answers (max, auto-compact threshold) | 行李 with its small gauge in the tile's header. Was there. `/context` prints Claude Code's own table. |
 | 5-hour and weekly limits | partly, seen: `rate_limit_event` with `unifiedWindows.seven_day.utilization`; the 5-hour window was not in any row seen | In the bar (`limits`), once a turn has run: `本週 37%`, and `5 小時 n%` if Claude Code reports it. `/usage` prints the rest. |
 | Resume, continue | yes: `--resume <id>` | The list has every session on the machine; saying something to one takes it in. Was there. |
@@ -1030,6 +1043,24 @@ first three failures by name (`public/testbar.js`). The printed output stays one
   an old one is drawn still. The timings are shared variables in `style.css` (`--t-fast`, `--t-mid`,
   `--t-slow`, `--ease-out`).
 - **Also on `!` lines,** whose output keeps its last 200 lines.
+
+## What a tool printed, drawn as code (2026-12-16)
+
+Asked for over a screenshot: the look is right, "but can the code look more like code". Output under a tool's line
+(`pre.to`) and the whole of it inside the line's fold (`pre.tr`) share one sheet: a ground a step off the page and a
+little cooler, a thin frame, small corners, in place of the thin grey rule at the left.
+- **The ground comes from the theme** (`--fg` into `--bg`, then a little blue), so on a light theme it is darker than
+  the page and on a dark one lighter: never black. No coloured left edge. 11.5px, 280px at most and then it scrolls.
+- **Colour codes** (`public/ansi.js`) become classes; 256 and 24-bit colours go to the nearest the theme has. The
+  themes have no blue or cyan, so the accent stands for both. Without its ESC a code counts only where it cannot be
+  words: `[5m]`, `[30m, 60m]`, `opus[1m]` and a code written out in source stay. Other control codes are dropped.
+- **JSON** (`public/outjson.js`) is found between other words and set out a line a field, letter for letter (no
+  `JSON.parse`, so long numbers and doubled keys survive). Cut off, it is set out to where it stops and not closed.
+  JSON that already has lines keeps them. A short list of plain values stays on one line; `[1]` in a sentence is words.
+- **Failed output stays red**, its JSON too; only a colour the program itself printed shows in it.
+- **Short is measured as printed** (12 lines, 1200 letters), so a one-line JSON that becomes forty is still shown.
+- Not decided, and left as they were: whether long lines turn or scroll, and code blocks in an answer.
+- To see it: `node dev/demo.js 4498 0 output`.
 
 ## A running tool looks alive (2026-12-14)
 
@@ -1934,3 +1965,259 @@ the letters as the header. The focused tile's label is in its colour as text; an
 transparent against the label hidden), largest channel difference before → after: tokyo-night 210 → 0,
 catppuccin-latte 190 → 0, the busy wallpaper on rose-pine 217 → 0. Screenshots: footer-dark, footer-light,
 footer-wall (each with -crop), footer-before-*.
+
+## Flaude updates itself (2026-12-15)
+
+**What this means, plainly: a copy of Flaude installed from the public repository runs whatever is on its `main`
+branch a short while after it is pushed.** Whoever can push to main can change what runs on every such machine,
+the next time that machine looks (on start, and every three hours) and nothing is at work there. Turn it off with
+`FLAUDE_NO_UPDATE=1`.
+
+How people have it, measured on this machine (npm 10.9.2, node 22), with a local git remote standing in for GitHub:
+- `npx github:Jeffrey0117/flaude`: npm keeps it in its cache, `<npm cache>/_npx/<hash>/node_modules/flaude`
+  (on Windows `%LOCALAPPDATA%\npm-cache\_npx\…`), with no `.git`; the commit it came from is in the hidden lockfile
+  beside it (`node_modules/.package-lock.json`, `resolved: …#<sha>`). A second `npx` run asks the remote again and
+  installs the newer main when there is one: the cache is not reused for a moved branch. So npx users get a new
+  version every time they start it, and only a server left running for days falls behind.
+- A global install (`npm i -g github:…`): the package in the global `node_modules`, with no lockfile and so no
+  commit recorded. The first update writes `.flaude-version` beside it.
+- A git clone: a checkout, updated with `git fetch` and a fast-forward merge only.
+
+The rules (lib/update.js, lib/updater.js, lib/supervise.js):
+- Only a clean copy of main ever changes itself: a checkout on `main` with no uncommitted changes and no commits of
+  its own, from this repository's address; or a package npm put in a `node_modules` folder. Anything else is a
+  development copy: it never asks about main, shows no mark and never changes. Only when asked (Alt+R, `flaude update`)
+  does it answer, in plain words: 這份是開發中的版本，不會自己更新, with the reason (the branch, its own commits) on
+  hover. Its own history cannot tell whether main has anything it lacks: main is published from a `release` branch
+  with commits of its own, so no commit of main is ever in master, and a mark there would always be on. A test data
+  folder never asks either.
+- One small request to look: `git ls-remote <repo> refs/heads/main`. Nothing about the person or the machine goes
+  with it beyond what any git fetch sends. Failures are silent.
+- It waits for a moment nobody would notice: no conversation at work (the same count `flaude status` uses) and
+  nothing typed and unsent in any open page (each page says so when it changes). The mark (`有新版`, Alt+R) does it
+  now; pressed while something is at work it says what, and a second press does it anyway.
+- Safe swap: the new version is fetched into a side folder and checked there (the app loads, every page script
+  parses, every file package.json lists is there) before anything changes; the previous version is kept. The server
+  then ends with exit code 75, and `flaude` (which now runs the server as its child) starts it again. A new server
+  that has not said it is up within 30 seconds is stopped, the previous version put back and started, and the bar
+  says `更新沒成功`. That version is not tried again by itself.
+- The data folder is never touched, beyond `update.json` saying what happened, so the next server can say once
+  `已更新到 <date> 的版本`, with what changed (the commit subjects since the old one) in a sheet behind the mark.
+- `node server.js` alone has nobody to start it again, so it only shows the mark; `npm start` now runs
+  `bin/flaude.js`. `flaude update` does it from the command line (waits for work, `--now` does not).
+
+Tested on Windows only: the steps with real git against local bare repositories, and the whole of it (a real
+`bin/flaude.js` swapping itself and being started again, and a broken new version put back) in
+slow/selfupdate.js, on a small repository of the real update files and a stand-in server, run after the rest of
+the suite. Written for mac and Linux (no Windows-only calls), not run there.
+
+## Reporting a problem (回報問題)
+
+Alt+Z, a row in Alt+/, 回報這個 beside any red notice (the failed update and the server being gone included), or
+the button a chat's Claude may draw once a conversation (`回報問題：<sentence>`, lib/chat-prompt.md).
+- One field: 哪裡怪怪的？一句話就好. Enter sends that sentence and what the page knows (the browser, the last red
+  notice) to `/api/report/draft` (lib/reportroutes.js).
+- The server gathers the facts itself (lib/report.js): commit and date, how it is installed (npx, clone, global),
+  OS, Node, `claude --version`, the browser, the last error shown, the last error lines of `flaude.log`. Claude never
+  writes these and is never given them.
+- The lean chat Claude, one turn and no tools, writes the words around his sentence in English, his own words
+  quoted in his language. Not logged in, out of quota, or failing: the draft is his sentence and the facts as they
+  are. The server gone: the page makes that draft itself.
+- Scrub before anything is shown (public/reportface.js, the same in both places): the home folder becomes `~`, any
+  other path is cut, the user name and project names are taken out, anything shaped like a key or token is cut.
+  Claude gets the scrubbed sentence, not the original.
+- He sees the whole draft, editable as a block (編輯 or E), with one line saying where it would go. Enter opens
+  `<repository>/issues/new?title=…&body=…` (the address from package.json); past about 6000 characters the body goes
+  by the clipboard and the sheet says to paste. He presses GitHub's own submit. Flaude never posts, never uses a token,
+  never calls `gh`; no GitHub account: C copies the text to send any other way.
+
+## Site: Claude writes a userscript for someone else's site (2026-12-15)
+
+**Install = an address + a script, and Claude writes the script.** He says one sentence in a tile ("take the ads
+off this forum"); Claude calls the Site tool (`mcp__flaude__Site`, lib/sitetool.js, offered by lib/htmlmcp.js beside
+Html and Look when Flaude runs it). One call:
+
+1. checks the call (an http or https address without a login in it, not Flaude's own port; a name of lowercase
+   letters, digits and dashes; the whole script, or one `old_string`/`new_string` change to it, as Edit does);
+2. gives the script to his LocalMonkey (lib/monkey.js, through lib/outbound.js: `POST /admin/api/scripts`, or `PUT`
+   for one it already has); LocalMonkey reads `@match` and sets the site up itself;
+3. writes it, only after LocalMonkey took it, as `<projects>/tampermonkey-<name>/<name>.user.js`: a project folder of
+   its own, his convention for a userscript (one public repo each), that he can open, commit and publish; no repo is
+   made for him. Without a header one is written (`@name`, `@version 0.1.0`, `@match <site>/*`, document-end, no
+   grants); each change Claude makes raises the last number of `@version`, because Tampermonkey takes a new version
+   only when it goes up;
+4. opens the site as LocalMonkey serves it (`/p/<site>/`) in a site tile right after the conversation that asked, on
+   that conversation's workspace, without taking his focus (lib/tileplace.js);
+5. runs Look on that address and returns its read-back (layout, errors with file:line, failed requests, a
+   screenshot, and the text of `read` selectors, new in Look for this), so Claude checks its own work and calls Site
+   again with a fix before saying it is done.
+
+His own save of the script file (in a file tile, or his editor) goes to LocalMonkey too, and the site tile reloads.
+The call is drawn like Edit or Write: the script's lines as a diff, under its file name (lib/rows.js `diffOf`).
+
+**Where LocalMonkey is.** A top-level entry in `installed.json`: `"localmonkey": { "token":
+"{secret:LOCALMONKEY_TOKEN}" }`, the token by secret name only (the value in `installed-secrets.json`, never sent to
+the page, never logged; a token written in the clear is refused). LocalMonkey keeps its admin on a port of its own
+(by default the proxy's + 1), so a proxied page cannot reach it; `/admin` on the proxy port is not there. So there
+are two addresses, both optional: `"admin"` (where the Bearer API is) and `"proxy"` (what a site tile frames and Look
+opens; `"url"`, the one address of an older setting, is read as the proxy). Without `admin`, Flaude asks
+`GET /admin/api/settings` on the proxy's port + 1 (30601), then on the proxy's port itself (an older LocalMonkey with
+its admin there); the proxy is then what LocalMonkey's settings report (its `port`), else 30600. What was found is
+kept and asked again when a request to it fails. The token goes only to those candidates on this machine's
+addresses as written. Without a token Site says in one line how to set it up, including to open LocalMonkey's admin
+in a different browser profile from the one that views proxied sites, and writes nothing. Only the Bearer token is
+used, from the server; the admin is never shown in a tile or a frame. Flaude does not bundle, install or start LocalMonkey, and never touches
+its other settings: it only ever adds and replaces scripts it wrote (their ids kept in `<data>/monkey.json`).
+
+**His own sites.** `<data>/sites.json`, empty at first, edited in a file tile:
+`{ "sites": [{ "host": "shop.example.com", "folder": "C:\\code\\shop", "dev": "http://localhost:3000/" }] }`. For a
+host listed there Site writes nothing and answers that it is his own project at that folder, to change the source
+there, and with a `dev` address to check it there with Look. It gets no site tile: the page frames only one origin
+besides its own, LocalMonkey's (a one-line change to also frame the `dev` origins he lists, if wanted). No deploys,
+no knowledge of any platform.
+
+**Handing something over (the other direction).** The script may call
+`parent.postMessage({ flaude: "take", text }, "*")`. The site tile (public/sitetile.js) takes it only from its own
+frame (`event.source`) and only from the configured LocalMonkey's origin, only `{flaude:'take', text:string}`, as
+plain text (shown with textContent; never HTML, never a command), at most 20000 characters (longer is cut and says
+so). It is shown in the tile; he decides: 帶進對話 makes it the quote of the conversation beside (the same carrying a
+side model's answer has), 存檔 saves it to `<data>/docs/` (`/api/site/keep`, typed only), 不要 drops it. Nothing a
+page sends does anything by itself.
+
+**Sites behind a login, and complex single-page apps.** LocalMonkey's README: through the proxy they mostly break
+(the proxy cannot get past their origin checks); in delivery mode (Tampermonkey on the real site) they work. Flaude
+carries no cookies or passwords through the proxy, and Look cannot see such a site signed in. Claude still writes
+the script; he installs it in Tampermonkey from LocalMonkey (delivery mode is his own step in LocalMonkey, never the
+tool's).
+
+**What isolates the site from Flaude, and what does not.** The site runs in a frame of LocalMonkey's origin, another
+port of 127.0.0.1.
+- A different port is a different origin: the site cannot read Flaude's page, its DOM, its storage, or its answers.
+- It is the same *site* (scheme and host; ports do not count), so browsers send cookies across, and `SameSite` does
+  not stop a request from it to Flaude. Cookies are not isolated by port at all. Flaude keeps no cookie that grants
+  anything, and every route answers only a request from its own origin: since 7524410, `isLocalRequest` refuses any
+  request whose `Sec-Fetch-Site` is not `same-origin` or `none`, GETs included, so a page on another port cannot even
+  embed `/api/state` as a script or load `/events`. test/hostile.test.js plays a page at `127.0.0.1:30600` and at
+  `localhost:30600` against every route family (GET as fetch, as `<script>`, as a frame; POST as a plain form; the
+  preflight) and checks each is refused and nothing is changed. It failed before that commit (`<script
+  src=/api/state>` was answered) and passes now.
+- `localhost` and `127.0.0.1` are different sites to the browser; both are refused the same way.
+- The frame's sandbox is `allow-scripts allow-same-origin allow-forms allow-popups`: the site needs its own origin to
+  work, but it may never navigate the page it is in (no `allow-top-navigation`) and has no way into the parent but
+  the one message above. Flaude's page CSP gains exactly one `frame-src` origin, the configured LocalMonkey's, and
+  only when it is configured; `frame-ancestors 'none'` stays.
+- LocalMonkey's own: its admin was same-origin with the proxied pages (fixed there: the admin has its own port, and
+  only the proxy origin is ever framed here). Still true there, so trusted nothing here: all proxied sites share one
+  origin (site A's script can read site B's storage), and an upstream can set cookies for that shared host. The
+  hand-over channel therefore trusts only the proxy origin, that tile's own frame, plain text, capped, and acts only
+  on his key press.
+
+**Not done.** No real outside site in any test: a made-up site and a stand-in LocalMonkey on scratch ports
+(test/sitetool.test.js), and once by hand against a clone of the real LocalMonkey on a scratch port (the remove-ads
+script, read back by Look). The site scene and `monkey-*` pictures were made the same way. A hand-over has no still
+in the scene: it is tested (origin, frame, shape, size, the typed-only save) but not shown.
+
+## The phone: a second port, paired by QR code (2026-12-15)
+
+**Off unless he turns it on.** `<data>/remote.json` (`{origin: "https://…", port}`) is read at start
+(lib/remoteconfig.js); without it there is no second listener and nothing new is open. Flaude never writes it.
+The origin must be https: the phone's key travels in a cookie.
+
+**Two ports, two rule sets.** The desk port keeps its rules (Host 127.0.0.1 or localhost, Sec-Fetch-Site
+same-origin or none, Origin when sent) and now also refuses any request carrying a tunnel's or a proxy's header
+(`CF-Connecting-IP`, `CF-Ray`, `X-Forwarded-For`, `Forwarded`, `Tailscale-User-Login`): a tunnel pointed at it by
+mistake opens nothing, even if it rewrites the Host. `ssh -L` and the app window add none of them
+(test/forwarded.test.js pipes a real TCP forward). The phone port (lib/remote.js, also on 127.0.0.1, reached only
+through the tunnel) requires the tunnel's own Host, Sec-Fetch-Site same-origin or none, and on a write the Origin
+and `X-Flaude: page` (the page now sends it on every POST). Then the device cookie, then a default-deny list.
+
+**Pairing.** A code is made only on his key press in the desk's sheet (Alt+Shift+M, `typed: true`): 128 random
+bits, once, two minutes, void after five wrong tries, one alive at a time (lib/devices.js). The QR code
+(lib/qr.js, written here: byte mode, level M, versions 1 to 10; read back by OpenCV for versions 1, 4, 7, 10 and
+all eight masks, and once from a screenshot of the sheet) carries `https://origin/pair#code`; the fragment never
+reaches a server log, and the pairing page takes it out of the address at once. The phone gets a 256-bit key as
+`__Host-flaude` (HttpOnly, Secure, SameSite=Strict); `devices.json` keeps only its SHA-256. Signing out deletes
+the hash and destroys that phone's open event streams.
+
+**Counting, phone port only, in memory.** `/pair`: 5 a minute per address, and 20 failures a minute from
+anywhere pause pairing for 5 minutes. Requests without a valid key: 30 a minute per address, then 429. At most
+5000 addresses are remembered, the oldest forgotten first. The address is the tunnel's `CF-Connecting-IP` when
+there is one.
+
+**What a paired phone may do** is the lists in lib/remote.js; test/remote.test.js reads every route out of the
+source and tries each from a paired phone, GET and POST, and fails if anything off the list gets past the gate.
+Bodies are checked there too: no `!` line, conversations of Flaude's only (no terminal session by uuid), a new
+tile only in a folder already on the projects list, an answer never "always", and never a permission mode. The
+phone's writes reach the desk's routes with `fromPhone: true`, which the desk's own page can never set (it is
+stripped there); a sentence so marked shows a faint 從手機 in the tile.
+
+**Not done.** No real cloudflared or Tailscale in any test: a stand-in tunnel (a reverse proxy adding the CF
+headers and the tunnel's Host) in the tests, and once by hand an https stand-in with a self-signed certificate,
+an emulated iPhone pairing from the QR code on a screenshot of the sheet, a sentence sent, `!` refused, the
+phone signed out from the sheet. The page a paired phone gets is still the desk's page: the phone layout is next.
+
+## The phone's page: one thing at a time (2026-12-15)
+
+A paired phone gets public/phone.html at `/`, not the desk's tiles (the desk's page is unchanged). The list is
+home; a conversation fills the screen; a tab bar at the thumb goes between 清單, 對話, 檔案 (the files open on the
+desk, read only) and 更多. A swipe to the right goes back. The thread is drawn by the desk's own public/view.js, so
+an answer looks the same in both places. The line grows to six lines; the send button and, while Claude works, a
+stop button sit beside it, each 44 px. A permission is answered by two buttons under the thread, 允許這一次 and
+不允許 (no "always"; the server refuses it from a phone anyway); a question with options keeps its own buttons,
+a finger tall. A long press on a block (a right click with a mouse) pulls up a card: 問這一段 puts it over the
+line as a quote, 複製 copies it. Cards come up from the bottom and go down by their grip or a tap outside;
+only transform moves, and not with reduced motion. The theme follows the phone's own light or dark
+(catppuccin-latte, tokyo-night). The sums are in public/phoneface.js (test/phoneface.test.js).
+
+Measured with agent-browser at 390 × 844 (an emulated iPhone 14) and 360 × 640 (a small Android, dark): nothing
+wider than the screen, no visible button under 44 px. A conversation not open in a tile on the desk shows only
+its last exchange (the route the phone may read, /api/peek), and says so; one open on the desk shows whole.
+
+**Not done.** A permission question was not seen in a browser (the scratch Claude asks none): its buttons are
+covered by the tests of the sums and the server's refusals only. No real phone; no on-screen keyboard measured.
+
+## Notices on the phone: an empty knock (2026-12-15)
+
+A phone that turned notices on in 更多 gives its browser's push address (only Apple's, Google's, Mozilla's or
+Microsoft's push services are taken, so a phone cannot make this computer post anywhere else). When a
+conversation starts waiting for an answer, or finishes working, Flaude sends that address a Web Push with
+VAPID (RFC 8292, an ES256 token signed with Node's crypto; the key pair is made once in <data>/vapid.json, a
+secret file) and **no payload**: no words of a conversation go to the push service, and nothing needs the
+payload encryption of RFC 8291. Woken, the phone's service worker (public/phonesw.js) asks
+/api/push/latest through the tunnel with its own cookie and shows that; a tap opens the conversation.
+The first sight of a conversation (a restart) knocks on nothing; the same conversation knocks at most once in
+20 seconds for the same reason; a push service that answers 404 or 410 has its address forgotten. lib/webpush.js,
+lib/phonepush.js; tests reach no push service (test/phonepush.test.js gives its own knock).
+
+**Not done.** No real push service was knocked on, and no real phone showed a notice: the token is verified
+against its own public key, the route and the triggers are tested, and in headless Chrome the worker registers
+and a notice's link opens its conversation.
+
+## What to say next, and things done in a copy (2026-12-15)
+
+**The hint.** Claude Code guesses the person's next sentence after a turn (`--prompt-suggestions`, a
+`prompt_suggestion` row; seen with 2.1.347 from the second turn on, about 1.3 s after the result). It stands
+grey in the empty line; Tab takes it in, Enter sends it as it then reads. It goes as soon as the person speaks and
+is not kept on disk. A Claude Code that does not know the flag will not start with it, so `claude --help` is asked once first.
+
+**打勾就去做** (`lib/trywork.js`, `lib/tries.js`, `public/picks.js`; Alt+Shift+J, or the button under an answer
+that ends by asking). The conversation lists, out of sight, what it has not done; the person ticks; each ticked thing
+is done by a fresh conversation in a git worktree of its own under `<data>/tries/`, and is a line of 今天.
+
+- The copy begins from the project as it stands, uncommitted files too, through an index of Flaude's own.
+- Fresh with a written brief, not a fork: a fork knows the project's folder by its full path, and carries everything again.
+- Held by settings, seen refused live: editing the project's own folder, `git push`, Flaude's Act and Keep. Only asked
+  for in words: no deploying, no deleting of data, no spending, no shell command that writes into the project.
+- 收下 applies the copy's changes as one patch, all or nothing, and commits just those files when they were clean
+  before. 退 removes the copy and leaves `changes.patch`. Nothing is pushed.
+- When the project changed in the same place, nothing is applied: the copy's conversation is asked to merge the project
+  as it now is, and the changes are counted from there only once that merge is really in the copy. That state follows
+  what the copy began from, not the project's last commit: work stashed meanwhile would otherwise come back with the result.
+- Not taken, with the reason said and the project untouched: in the middle of a merge or rebase; changes inside a
+  submodule or in a file git cannot read (the copy then stays on 退 too, as the patch is not all of it); a copy at work
+  again. On a detached HEAD the changes go in without a commit. A stray `nul` file is left out. A copy has no copies.
+- A test result is shown only while it still says how things stand: a red run with a command after it is not told.
+  Seen live: the red before the green was reported as a failure.
+
+**Not done.** No limit on how many run at once (six ticked are six conversations). Taking two that touch each other is
+tested with a stand-in Claude only. The phone shows the list without being able to tick it.

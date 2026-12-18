@@ -4,8 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { readFileFor, saveFileFor, checkPath, createGate, TEXT_MAX } = require('../lib/filedoc');
+const { tempDir } = require('./fixtures/tmp');
 
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-filedoc-'));
+const dir = () => tempDir('flaude-filedoc-');
 
 test('filedoc: a text file comes with its line endings and encoding named, and a version to save against', () => {
   const root = dir();
@@ -82,8 +83,14 @@ test('filedoc: a save keeps CRLF and the BOM, and never writes over a binary or 
 });
 
 test('filedoc: only a full local path is taken: no network share, no device path, nothing relative', () => {
-  assert.equal(checkPath('C:\\code\\a.md').ok, true);
-  ['\\\\server\\share\\a.md', '//server/share/a.md', '\\\\?\\C:\\a.md', '\\\\.\\pipe\\x', 'a.md', '../a.md', '', 'C:\\a\0b'].forEach((bad) => assert.equal(checkPath(bad).ok, false, bad));
+  assert.deepEqual(checkPath('C:\\code\\a.md', 'win32'), { ok: true, value: 'C:\\code\\a.md' });
+  ['\\\\server\\share\\a.md', '//server/share/a.md', '\\\\?\\C:\\a.md', '\\\\.\\pipe\\x', '\\code\\a.md', 'a.md', '../a.md', '', 'C:\\a\0b']
+    .forEach((bad) => assert.equal(checkPath(bad, 'win32').ok, false, bad));
+  // The same rules on a Mac or Linux: a full path starts at /.
+  assert.deepEqual(checkPath('/Users/a/code/a.md', 'darwin'), { ok: true, value: '/Users/a/code/a.md' });
+  assert.deepEqual(checkPath('/home/a/../a/a.md', 'linux'), { ok: true, value: '/home/a/a.md' });
+  ['//server/share/a.md', 'C:\\code\\a.md', 'a.md', '../a.md', '', '/a\0b'].forEach((bad) => assert.equal(checkPath(bad, 'linux').ok, false, bad));
+  assert.equal(checkPath(process.platform === 'win32' ? 'C:\\code\\a.md' : '/code/a.md').ok, true, 'this machine by default');
 });
 
 test('filedoc: a test copy reads and writes only inside its own area unless opened on purpose', () => {
@@ -93,4 +100,16 @@ test('filedoc: a test copy reads and writes only inside its own area unless open
   assert.equal(gate.allows(path.join(os.homedir(), '.claude', 'CLAUDE.md')), false);
   assert.equal(gate.allows(`${root}-other\\a.md`), false, 'a sibling with the same start is outside');
   assert.equal(createGate({ walled: false, roots: [] }).allows('C:\\anything.txt'), true);
+});
+
+test('filedoc: a wall whose area is given by another name for it (a link, a short 8.3 name, macOS /var) still lets its own files in', () => {
+  const real = dir();
+  const alias = `${real}-alias`;
+  fs.symlinkSync(real, alias, process.platform === 'win32' ? 'junction' : 'dir');
+  fs.writeFileSync(path.join(real, 'a.md'), 'x');
+  const gate = createGate({ walled: true, roots: [alias] });
+  assert.equal(gate.allows(path.join(alias, 'a.md')), true);
+  assert.equal(gate.allows(path.join(real, 'a.md')), true, 'the same file by its real name');
+  assert.equal(gate.allows(path.join(alias, 'new.md')), true, 'a new file there');
+  assert.equal(gate.allows(path.join(os.tmpdir(), 'elsewhere.md')), false);
 });

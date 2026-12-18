@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { createOutbound, fill, pick } = require('../lib/outbound');
+const { tempDir } = require('./fixtures/tmp');
 
 const SECRET = 'not-a-real-key-7f3a';
 
@@ -20,7 +21,7 @@ function receiver(handle) {
 }
 
 function scratch(secrets = { KEY: SECRET }) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-outbound-'));
+  const dir = tempDir('flaude-outbound-');
   fs.writeFileSync(path.join(dir, 'installed-secrets.json'), JSON.stringify(secrets));
   return dir;
 }
@@ -84,7 +85,7 @@ test('outbound: no redirect is followed, a slow receiver is given up on, a big a
 });
 
 test('outbound: a secrets file that is missing or wrong says so without guessing', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-outbound-'));
+  const dir = tempDir('flaude-outbound-');
   const answer = await createOutbound(dir).request({ method: 'GET', url: 'http://127.0.0.1:9/x', headers: { A: '{secret:KEY}' } });
   assert.equal(answer.ok, false);
   assert.match(answer.error, /installed-secrets\.json/);

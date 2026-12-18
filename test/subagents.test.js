@@ -77,3 +77,22 @@ test('sub-agents: the line under the tool: quiet, one line, what it does now and
   assert.match(agentHtml({ ...agent, type: '<b>x</b>', doing: '<i>' }, 2000), /&lt;b&gt;x&lt;\/b&gt;.*&lt;i&gt;/, 'what a model wrote is escaped');
   assert.equal(agentHtml(null, 0), '');
 });
+
+test('a command is no sub-agent: nothing under its line says it again; only one in the background says it still runs or went wrong', () => {
+  const command = { desc: 'Run the tests', type: '', bg: false, state: 'running', start: 1000, end: 0, doing: '', tools: 0, steps: [], report: '' };
+  const under = (extra) => agentHtml({ ...command, ...extra }, 13000, true);
+  assert.equal(under({}), '', 'its own line already counts the seconds');
+  assert.equal(under({ state: 'done', end: 3000 }), '');
+  assert.equal(under({ state: 'failed', end: 3000 }), '', 'its own line already has the red mark');
+  assert.equal(under({ bg: true, state: 'done', end: 3000 }), '');
+  const running = under({ bg: true });
+  assert.match(running, /背景/);
+  assert.match(running, /還在跑/);
+  assert.match(running, /class="at" data-since="1000">12 秒/);
+  // The line of a background command is ticked as soon as it has started: this is the only place that says it failed.
+  const failed = under({ bg: true, state: 'failed', end: 3000 });
+  assert.match(failed, /class="agent cmd failed"/);
+  assert.match(failed, /失敗/);
+  assert.match(under({ bg: true, state: 'stopped', end: 3000 }), /停了/);
+  [running, failed].forEach((html) => assert.equal(html.includes('Run the tests'), false, 'the sentence is said once'));
+});

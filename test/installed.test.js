@@ -4,8 +4,9 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createInstalledList, checkThing, tidyList, publicOf } = require('../lib/installed');
+const { tempDir } = require('./fixtures/tmp');
 
-const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-installed-'));
+const scratch = () => tempDir('flaude-installed-');
 
 const POSTER = {
   name: 'Poster', mark: 'P',

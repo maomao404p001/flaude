@@ -2,7 +2,7 @@
 (function () {
   const { actionOf } = self.FlaudeKeys;
   const { fleetStep, turnStep } = self.FlaudeInbox;
-  const { shouldReload, isBehind, packDrafts, readDrafts } = self.FlaudeReload;
+  const { shouldReload, isBehind, packDrafts, readDrafts, createAway } = self.FlaudeReload;
   const Welcome = self.FlaudeWelcome;
   const WELCOME_KEY = 'flaude.welcome';
   const DRAFTS_KEY = 'flaude.drafts';
@@ -42,7 +42,8 @@
     const key = `${Date.now().toString(36)}-${heldCount}`;
     if (says) setTabKept(HELD_KEY, self.FlaudeReload.holdSentence(tabKept(HELD_KEY), { key, id: self.FlaudeReload.heldTarget(url, body), text: body.text, at: Date.now() }));
     try {
-      return await call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      // X-Flaude: a header a page elsewhere cannot send without asking first; the phone's port wants it on every write.
+      return await call(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Flaude': 'page' }, body: JSON.stringify(body) });
     } finally {
       // Answered, yes or no: from here the server has it on disk, or the line has it back.
       if (says) setTabKept(HELD_KEY, self.FlaudeReload.dropSentence(tabKept(HELD_KEY), key));
@@ -50,7 +51,10 @@
   }
   const get = (url) => call(url);
 
-  const help = self.FlaudeHelp.create(document);
+  // 回報這個 beside a red notice opens 回報問題 (public/reportsheet.js) with that notice in it.
+  const help = self.FlaudeHelp.create(document, { onReport: (message) => report.open(message) });
+  // Flaude's own new versions (public/updates.js): the bar's mark, and what is typed told to the server so it never restarts under his hands.
+  let updates = null;
   // Movement is on unless switched off in the workspace (Alt+Shift+Y, or M in the type panel).
   let motionOn = true;
   const switchMotion = () => post('/api/motion', { on: !motionOn }).then(() => help.setNotice(`動態：${motionOn ? '開' : '關'}`, true), (err) => help.setNotice(err.message));
@@ -59,14 +63,12 @@
   const menu = self.FlaudeThemeMenu.create(document, { look, post, escapeHtml: self.FlaudeMd.escapeHtml,
     onClose: (kept) => { tiles.refocus(); if (kept) did('palette'); } });
   self.FlaudeBar.create(document, { get, onNotice: help.setNotice });
-  /** How much of the subscription is used, as Claude Code last said with a turn. */
-  function showLimits(limits) {
-    const shown = self.FlaudeAsking.limitsText(limits, Date.now());
-    const el = document.getElementById('limits');
-    el.hidden = !shown.text;
-    el.textContent = shown.text;
-    el.title = shown.title;
-    el.className = `bi${shown.level ? ` ${shown.level}` : ''}`;
+  // How much of the subscription is used, as two lines that fill (public/limitbar.js); the other models' rests beside their names.
+  const limitBar = self.FlaudeLimitBar.create(document, { onClose: () => tiles.refocus() });
+  const report = self.FlaudeReportSheet.create(document, { post, issues: () => about.issues, lastTrouble: () => help.lastTrouble(), onClose: () => tiles.refocus() });
+  function showLimits(limits, rests) {
+    limitBar.set(limits, rests);
+    if (rests) sides.setRests(rests);
   }
   const sides = self.FlaudeSides.create(document);
   // Select text in an answer, then 問 AI (or Alt+Q): it becomes the quote of the line it belongs to.
@@ -84,7 +86,7 @@
   const projectNames = () => (Date.now() - named.at < 60000 ? Promise.resolve(named.names)
     : get('/api/projects').then((found) => { named = { at: Date.now(), names: found.projects.filter((row) => !row.home).map((row) => row.name.toLowerCase()) }; return named.names; }));
   const offers = { names: projectNames, // The press that reached the button focused its tile first (mousedown), so it is Alt+G there.
-    carry: () => carry(), fresh: () => carryNew() };
+    carry: () => carry(), fresh: () => carryNew(), report: (say) => report.open('', say) };
   // 送去 from a card's button; the installed things are known once `kit` below has its view.
   const delivery = { can: () => kit.receivers().length > 0, send: (source) => kit.sendFrom(source) };
   const tiles = self.FlaudeTiles.create(document, { get, post, memory, offers, delivery, onCarries: (id) => carries.open(id), kept: { read: () => tabKept(FIRSTS_KEY), write: (text) => setTabKept(FIRSTS_KEY, text) }, onNotice: help.setNotice, onFocus: (id) => sides.setConv(id),
@@ -103,7 +105,10 @@
     onResult: (source, text, bad) => { const tile = tiles.byId(source.tile); if (tile && source.card) tile.noteSent(source.card, text, bad); help.setNotice(text, !bad); },
     // The block being chosen for 送去, outlined in its thread.
     onBlock: (source, i) => { const tile = tiles.byId(source.tile); if (tile) tile.outline(source.card, i); } });
+  updates = self.FlaudeUpdates.create(document, { post, notice: help.setNotice, drafts: () => tiles.drafts(), onClose: () => tiles.refocus() });
   // Alt+V or /memory: what the focused tile's Claude carries; Enter opens a file in a file tile.
+  // Alt+Shift+M: the phones paired with this Flaude, and the bar's mark while any is (public/pairsheet.js).
+  const pairing = self.FlaudePairSheet.create(document, { get, post, onNotice: help.setNotice, onClose: () => tiles.refocus() });
   const carries = self.FlaudeCarries.create(document, { get, onNotice: help.setNotice, onClose: () => tiles.refocus(),
     openFile: (file) => openFile(file) });
   const time = self.FlaudeTime.create(document, { get, onNotice: help.setNotice, onClose: () => tiles.refocus(), openBoard: () => day.open() });
@@ -238,9 +243,12 @@
   }
 
   const handlers = {
+    update: (data) => updates.set({ on: true, ...data }),
     snapshot(data) {
+      // The page shows itself with everything in its place (style.css, .arriving); first, so a line can take the keyboard.
+      document.documentElement.classList.remove('arriving');
       showInbox(data.inbox);
-      showLimits(data.limits);
+      showLimits(data.limits, data.rests || {});
       day.setBar(data.day);
       watchFleet(data.inbox);
       Object.values(data.convs).forEach(watchTurn);
@@ -248,13 +256,18 @@
       Object.values(data.convs).forEach(tiles.setConv);
       Object.keys(data.items).forEach((conv) => tiles.setItems(conv, data.items[conv]));
       sides.setAll(data.others || {});
+      about = data.about || about;
+      updates.set(data.update);
+      help.setAbout({ ...about, updating: Boolean(data.update && data.update.on) });
       applyWorkspace(data);
+      pairing.onPaired(data.paired);
       // The server has to be told the page is here and looking before it can count an answer as read.
       tiles.tell();
       if (!restored) { restored = true; restoreDrafts(data.convs || {}); }
       current = data.stamp || '';
       catchUp();
     },
+    resting(data) { if (data.on) away.resting(); else { away.back(); help.setNotice(''); } },
     stamp(data) { current = data.stamp || ''; catchUp(); },
     workspace: applyWorkspace,
     conv(summary) { tiles.setConv(summary); list.onConv(summary); day.onConv(); watchTurn(summary); noticeOf(summary); },
@@ -263,11 +276,14 @@
     item(data) { tiles.onItem(data.conv, data.item); list.onItem(data.conv, data.item); },
     delta(data) { tiles.onDelta(data.conv, data.id, data.text); list.onDelta(data.conv, data.id, data.text); },
     other: sides.onColumn,
-    limits: showLimits,
+    limits: (data) => showLimits(data),
+    rests: (data) => { limitBar.setRests(data); sides.setRests(data); },
     inbox(counts) { showInbox(counts); watchFleet(counts); },
     html(job) { frames.run(job); },
     installed: (view) => kit.setView(view),
     file: (change) => tiles.onFile(change),
+    site: (change) => tiles.onSite(change),
+    paired: (data) => pairing.onPaired(data.count),
   };
   // The Html tool's frames, and the renders Claude is waiting on (public/htmlframe.js).
   const frames = self.FlaudeHtml.create(document, { post,
@@ -289,19 +305,29 @@
     if (file.dataset.path) openFile(file.dataset.path);
   });
 
+  // Where to report a problem and the line that starts Flaude, as the server said (lib/about.js).
+  let about = { start: '啟動 Flaude 的那一行', issues: '' };
+
+  // A restart is over in a second or two: a quiet word when it was announced, trouble only when Flaude stays away.
+  const away = createAway({ quiet: () => help.setNotice('正在重新啟動，一下就回來', true),
+    trouble: () => help.setNotice(`連不到 Flaude，它沒在跑了。在終端機再跑一次 ${about.start}，這一頁會自己接回來`, 'stay') });
+
   function connect() {
     // The server is told which page this tab runs, so `flaude status` can say how many are behind.
-    const source = new EventSource(`/events?stamp=${encodeURIComponent(loaded)}`);
+    const source = new EventSource(`/events?stamp=${encodeURIComponent(loaded)}&page=${updates.pageId}`);
     Object.keys(handlers).forEach((type) => {
       source.addEventListener(type, (event) => handlers[type](JSON.parse(event.data)));
     });
-    source.onopen = () => help.setNotice('');
-    source.onerror = () => help.setNotice('連不到 Flaude，它可能被關掉了');
+    source.onopen = () => { away.back(); help.setNotice(''); };
+    // The page tries again by itself; when that takes long it says so, with the line that starts Flaude, until it is back.
+    source.onerror = () => (updates.restarting() ? undefined : away.lost());
   }
 
   /** Alt+Shift+Enter: choose a project, and a tile opens to work in its folder. */
   function startWork() {
-    pick.open({ title: '到哪個專案做事', onPick: (cwd) => post('/api/new', { cwd }).then(() => { help.setNotice(''); did('work'); }, (err) => help.setNotice(err.message)) });
+    const done = () => { help.setNotice(''); did('work'); };
+    pick.open({ title: '到哪個專案做事', fresh: () => newProject.open(null, { done }), carry: false,
+      onPick: (cwd) => post('/api/new', { cwd }).then(done, (err) => help.setNotice(err.message)) });
   }
 
   /**
@@ -355,7 +381,7 @@
       onPick: (cwd, row) => post('/api/handoff', row.kind === 'back' ? { id: summary.id, back: true } : { id: summary.id, cwd }).then(done, failed) });
   }
 
-  const sheetUp = () => background.isOpen() || list.isOpen() || help.isOpen() || type.isOpen() || fileSheet.isOpen() || pick.isOpen() || newProject.isOpen() || menu.isOpen() || day.isOpen() || time.isOpen();
+  const sheetUp = () => background.isOpen() || updates.isOpen() || limitBar.isOpen() || report.isOpen() || list.isOpen() || help.isOpen() || type.isOpen() || fileSheet.isOpen() || pick.isOpen() || newProject.isOpen() || menu.isOpen() || day.isOpen() || time.isOpen();
 
   /** What an Alt key asks for. The list closes first when the key is about the tiles. */
   /** Alt+I: the other models are asked what they think: of what stands in the line, or of Claude's last answer. Claude is not asked. */
@@ -407,7 +433,7 @@
   function perform(action) {
     if (pick.isOpen() || newProject.isOpen() || menu.isOpen() || fileSheet.isOpen()) return;
     if (action.name === 'files') { if (!list.isOpen() && !day.isOpen() && !time.isOpen()) { help.close(); type.close(); fileSheet.open(); } return; }
-    if (action.name === 'update') { catchUp(true); return; }
+    if (action.name === 'update') { if (isBehind(loaded, current)) catchUp(true); else updates.press(); return; }
     if (action.name === 'time') { if (!list.isOpen() && !day.isOpen()) { help.close(); type.close(); time.toggle(); } return; }
     if (time.isOpen()) return;
     if (action.name === 'day') { if (!list.isOpen()) { help.close(); type.close(); day.toggle(); } return; }
@@ -416,11 +442,13 @@
     if (background.isOpen()) return;
     if (action.name === 'list') { help.close(); type.close(); list.toggle(); if (list.isOpen()) did('list'); return; }
     if (action.name === 'keys') { type.close(); help.toggle(); return; }
+    if (action.name === 'report') { type.close(); help.close(); report.open(); return; }
     if (action.name === 'sendto') { if (!list.isOpen()) { help.close(); type.close(); sendToFrom(); } return; }
     if (action.name === 'carries') { if (!list.isOpen()) { help.close(); type.close(); carries.open(tiles.focusId()); } return; }
     if (action.name === 'kit') { if (!list.isOpen()) { help.close(); type.close(); kit.toggle(); } return; }
     if (action.name === 'motion') { switchMotion(); return; }
     if (action.name === 'notify') { notify.toggle(); return; }
+    if (action.name === 'phone') { if (!list.isOpen()) { help.close(); type.close(); pairing.open(); } return; }
     if (action.name === 'type') { if (!list.isOpen()) { help.close(); type.toggle(); } return; }
     if (action.name === 'themes') { if (!list.isOpen()) { help.close(); type.close(); menu.toggle(); } return; }
     if (action.name === 'palette') { look.cycle(action.back); did('palette'); return; }
@@ -431,6 +459,7 @@
     else if (action.name === 'work') startWork();
     else if (action.name === 'carry') carry();
     else if (action.name === 'carry-new') carryNew();
+    else if (action.name === 'picks') { if (tiles.focused() && tiles.focused().pickLeft) tiles.focused().pickLeft(); }
     else if (action.name === 'size') tiles.resize(action.axis, action.px);
     else if (action.name === 'save-answer' && tiles.focused() && tiles.focused().saveLatest) tiles.focused().saveLatest();
     else if (action.name === 'even') tiles.even();
@@ -459,7 +488,7 @@
     const action = actionOf(event);
     // Asking for the new page works from anywhere, a sheet included: a page that is behind is the first thing to mend.
     if (action && action.name === 'update' && isBehind(loaded, current)) { event.preventDefault(); catchUp(true); return; }
-    if (background.onKey(event) || list.onKey(event) || fileSheet.onKey(event) || pick.onKey(event) || newProject.onKey(event) || menu.onKey(event) || day.onKey(event) || time.onKey(event) || kit.onKey(event) || carries.onKey(event)) { event.preventDefault(); return; }
+    if (background.onKey(event) || list.onKey(event) || fileSheet.onKey(event) || pick.onKey(event) || newProject.onKey(event) || menu.onKey(event) || day.onKey(event) || time.onKey(event) || kit.onKey(event) || carries.onKey(event) || pairing.onKey(event) || updates.onKey(event) || limitBar.onKey(event) || report.onKey(event)) { event.preventDefault(); return; }
     if (!action && type.onKey(event)) { event.preventDefault(); return; }
     if (action) { event.preventDefault(); perform(action); return; }
     if (sheetUp()) return;
@@ -508,7 +537,8 @@
   document.addEventListener('keydown', (event) => { if (event.key === 'Alt') event.preventDefault(); });
   document.addEventListener('keyup', (event) => { if (event.key === 'Alt') event.preventDefault(); });
   document.addEventListener('keydown', onKey);
-  document.addEventListener('keydown', () => { lastKey = Date.now(); }, true);
+  document.addEventListener('keydown', () => { lastKey = Date.now(); help.keyed(); }, true);
+  self.FlaudeTip.attach(document);
   document.addEventListener('input', () => { lastKey = Date.now(); }, true);
   document.addEventListener('compositionstart', () => { composing = true; }, true);
   document.addEventListener('compositionend', () => { composing = false; lastKey = Date.now(); }, true);

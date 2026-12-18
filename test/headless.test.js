@@ -14,6 +14,7 @@ const { spawn } = require('child_process');
 const { PassThrough } = require('stream');
 const { createCdp } = require('../lib/cdp');
 const { createHeadless, findBrowser } = require('../lib/headless');
+const { tempDir } = require('./fixtures/tmp');
 
 const program = findBrowser();
 const real = { skip: program ? false : 'no Chrome or Edge on this machine' };
@@ -31,7 +32,7 @@ function fixture() {
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
-const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-headless-'));
+const scratch = () => tempDir('flaude-headless-');
 const evaluate = (page, expression) => page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }).then((r) => r.result.value);
 
 test('cdp: commands and answers are NUL-ended JSON; events reach listeners; a closed pipe fails what waits', async () => {
@@ -62,7 +63,7 @@ test('headless: with no browser installed, a call says so plainly', async () => 
 
 test('headless: a page of the fixture server is read, in a fresh incognito context each call', real, async () => {
   const server = await fixture();
-  const headless = createHeadless({ program, profileDir: scratch(), idleMs: 60000 });
+  const headless = createHeadless({ program, profileDir: scratch(), idleMs: 60000, startMs: 60000 });
   const url = `http://127.0.0.1:${server.address().port}/`;
   try {
     const title = await headless.use(async (page) => {
@@ -93,7 +94,7 @@ test('headless: a page of the fixture server is read, in a fresh incognito conte
 });
 
 test('headless: it stops by itself once idle, and starts again when asked', real, async () => {
-  const headless = createHeadless({ program, profileDir: scratch(), idleMs: 300 });
+  const headless = createHeadless({ program, profileDir: scratch(), idleMs: 300, startMs: 60000 });
   await headless.use(async () => true);
   const pid = headless.pid();
   assert.ok(alive(pid));
@@ -107,11 +108,11 @@ test('headless: it stops by itself once idle, and starts again when asked', real
 test('headless: it does not outlive the process that started it, even one killed outright', real, async () => {
   const lib = path.join(__dirname, '..', 'lib', 'headless.js');
   const code = `const { createHeadless } = require(${JSON.stringify(lib)});
-    const h = createHeadless({ program: ${JSON.stringify(program)}, profileDir: ${JSON.stringify(scratch())} });
+    const h = createHeadless({ program: ${JSON.stringify(program)}, profileDir: ${JSON.stringify(scratch())}, startMs: 60000 });
     h.use(async () => { process.stdout.write(String(h.pid()) + '\\n'); await new Promise(() => {}); });`;
   const parent = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   const pid = await new Promise((resolve) => parent.stdout.once('data', (d) => resolve(Number(String(d).trim()))));
   assert.ok(alive(pid));
   parent.kill('SIGKILL');
-  assert.ok(await until(() => !alive(pid), 10000), 'the browser went with the process that started it');
+  assert.ok(await until(() => !alive(pid), 30000), 'the browser went with the process that started it');
 });

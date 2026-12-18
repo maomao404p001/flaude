@@ -14,6 +14,7 @@ const { checkSend } = require('../lib/http');
 const md = require('../public/md.js');
 const { typedOf, previewOf } = require('../public/preview.js');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 function setup(columns = {}) {
   const procs = [];
@@ -142,7 +143,7 @@ test('a sentence may be empty only when views are carried with it', () => {
 });
 
 test('the bubble of a sentence that carried views shows the person\'s words and says whose views went along', () => {
-  global.self = { FlaudeMd: md, FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeLive: require('../public/live.js') };
+  global.self = { FlaudeMd: md, FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js') };
   delete require.cache[require.resolve('../public/view.js')];
   require('../public/view.js');
   const { describe } = global.self.FlaudeView;
@@ -156,7 +157,7 @@ test('the bubble of a sentence that carried views shows the person\'s words and 
 async function boot(models) {
   const procs = [];
   const jobs = [];
-  const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-sidekeys-')), checkClaude: async () => 'ok',
+  const app = create({ dataDir: tempDir('flaude-sidekeys-'), checkClaude: async () => 'ok',
     spawnClaude: (opts) => { const proc = { opts, sent: [], send: (text) => proc.sent.push(text), interrupt() {}, close() {} }; procs.push(proc); return proc; },
     detectModels: async () => ({ names: Object.keys(models), ask: async (job) => { jobs.push(job); return models[job.name]; } }),
     sessions: { list: async () => [], load: async () => null }, scout: async () => '' });

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1a1b26">
+<title>Flaude</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Flaude">
+<link rel="stylesheet" href="/fonts.css">
+<link rel="stylesheet" href="/themes.css">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/prose.css">
+<link rel="stylesheet" href="/phone.css">
+</head>
+<body class="phone">
+<main id="views">
+  <section id="view-list" class="view">
+    <header class="top"><h1>清單</h1><button type="button" id="new-work" class="top-act" aria-label="在一個專案裡開一格做事">+</button></header>
+    <div class="pscroll"><div id="rows"></div></div>
+  </section>
+  <section id="view-thread" class="view" hidden>
+    <header class="top"><h1 id="thread-name"></h1></header>
+    <div class="scroll" id="thread-scroll">
+      <p id="thread-cut" class="none" hidden>只顯示最後一段（這場對話在電腦上沒有開著）。</p>
+      <div id="thread" class="thread"></div>
+    </div>
+    <div id="ask-bar" hidden></div>
+    <p id="read-only" class="none" hidden>這一場開在終端機裡，手機上只能看。</p>
+    <div id="composer">
+      <div id="quote-chip" hidden><span id="quote-text"></span><button type="button" id="quote-drop" aria-label="不帶這一段">×</button></div>
+      <div class="line-row">
+        <textarea id="say" rows="1" placeholder="說點什麼" aria-label="要說的話"></textarea>
+        <button type="button" id="stop" class="round" aria-label="停下來" hidden></button>
+        <button type="button" id="send" class="round" aria-label="送出"></button>
+      </div>
+    </div>
+  </section>
+  <section id="view-files" class="view" hidden>
+    <header class="top"><h1>檔案</h1></header>
+    <div class="pscroll">
+      <div id="file-rows"></div>
+      <div id="file-view" hidden>
+        <button type="button" id="file-back" class="back">‹ 檔案</button>
+        <h2 id="file-name"></h2>
+        <div id="file-body"></div>
+      </div>
+    </div>
+  </section>
+  <section id="view-more" class="view" hidden>
+    <header class="top"><h1>更多</h1></header>
+    <div class="pscroll more">
+      <p id="push-note"></p>
+      <button type="button" id="push-toggle" class="wide" hidden></button>
+      <p>這支手機配對在你電腦上的 Flaude。它能看你的對話和檔案，也能叫 Claude 在那台電腦上做事。</p>
+      <p>要登出這支手機，或看還有哪些手機配對著：在電腦上按 <kbd>Alt+Shift+M</kbd>。</p>
+      <p>手機上不能做的：跑 ! 指令、存檔、建資料夾、換權限模式、一律允許、改設定。這些在電腦上做。</p>
+      <p>顏色跟著手機的深淺色。</p>
+    </div>
+  </section>
+</main>
+<nav id="tabs">
+  <button type="button" data-tab="list" class="on">清單</button>
+  <button type="button" data-tab="thread" id="tab-thread" disabled>對話</button>
+  <button type="button" data-tab="files">檔案</button>
+  <button type="button" data-tab="more">更多</button>
+</nav>
+<p id="notice" role="status" hidden></p>
+<div id="card" hidden>
+  <div class="card" role="dialog" aria-label="選項">
+    <button type="button" class="grip" aria-label="收起"></button>
+    <div id="card-body"></div>
+  </div>
+</div>
+<script src="/md.js"></script>
+<script src="/diff.js"></script>
+<script src="/asking.js"></script>
+<script src="/agents.js"></script>
+<script src="/offer.js"></script>
+<script src="/htmlframe.js"></script>
+<script src="/testbar.js"></script>
+<script src="/ansi.js"></script>
+<script src="/outjson.js"></script>
+<script src="/toolout.js"></script>
+<script src="/live.js"></script>
+<script src="/view.js"></script>
+<script src="/phoneface.js"></script>
+<script src="/phonecard.js"></script>
+<script src="/phonethread.js"></script>
+<script src="/phonepush.js"></script>
+<script src="/phone.js"></script>
+</body>
+</html>

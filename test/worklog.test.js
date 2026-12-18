@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { turnsOf, figures, createWorklog, FIRST_SCAN_DAYS } = require('../lib/worklog');
 const Day = require('../public/day.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const MIN = 60000;
 const D = '2026-03-10';
@@ -71,7 +72,7 @@ test('time present merges every turn and bridges short gaps; AI time adds the tu
 });
 
 function setup() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-worklog-'));
+  const root = tempDir('flaude-worklog-');
   const projectsDir = path.join(root, 'projects');
   const dataDir = path.join(root, 'data');
   fs.mkdirSync(path.join(projectsDir, 'C--code-webshop'), { recursive: true });
@@ -177,10 +178,12 @@ test('app: the time record is asked for read-only; without transcripts to read t
   const { create } = require('../app');
   const t = setup();
   // One moment for both rows: Date.now() read twice can tick between them, and the ten minutes become 600001 ms.
-  const moment = Date.now();
+  // Just after midnight the two rows would fall into yesterday: then they are placed half an hour into today.
+  const startOfDay = new Date().setHours(0, 0, 0, 0);
+  const moment = Math.max(Date.now(), startOfDay + 30 * MIN);
   t.write('11111111-aaaa', [user(moment - 20 * MIN, '今天的一輪'), reply(moment - 10 * MIN)]);
   const boot = async (extra) => {
-    const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-time-')), checkClaude: async () => 'ok', spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }),
+    const app = create({ dataDir: tempDir('flaude-time-'), checkClaude: async () => 'ok', spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }),
       detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '', ...extra });
     await app.ready;
     const server = http.createServer(app.handler);

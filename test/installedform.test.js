@@ -7,6 +7,7 @@ const http = require('http');
 const { createOutbound, formOf } = require('../lib/outbound');
 const { checkThing } = require('../lib/installed');
 const { choicesOf, timeOf } = require('../lib/installedsend');
+const { tempDir } = require('./fixtures/tmp');
 
 function receiver(handle) {
   return new Promise((resolve) => {
@@ -41,7 +42,7 @@ test('installed form: text with every awkward character arrives whole as one fie
   assert.equal(new URLSearchParams(formOf({ caption: text, account: 'me' })).get('caption'), text);
   let got = null;
   const { server, base } = await receiver((req, res, body) => { got = { type: req.headers['content-type'], body }; res.end('{"scheduledAt":1}'); });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-form-'));
+  const dir = tempDir('flaude-form-');
   try {
     const answer = await createOutbound(dir).request({ method: 'POST', url: `${base}/posts`, form: true, body: { caption: '{text}', account: '{option:account}', platform: 'feed' } },
       { text, options: { account: 'shop&main' } });

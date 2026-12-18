@@ -1,5 +1,6 @@
-/* Flaude's site, in Flaude's own look: one typeface, square corners, hairlines, the notched rule, the palettes of the app.
-   The page is a manual's front: a screen for the mark, then one section a subject, each with little to read. */
+/* Flaude's site, in Flaude's own look: one typeface, square corners, hairlines, the palettes of the app.
+   The home page: the mark and his line with the line to install, the film, the live Flaude, then the manual's
+   front. The why page: three turning points told in scenes. */
 :root {
   --mono: "Flaude JetBrains Mono", "Sarasa Mono TC", "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei UI", "Microsoft JhengHei", monospace;
   --bar: 56px;
@@ -59,21 +60,33 @@ kbd { font: inherit; font-size: .87em; padding: 1px 7px; border: 1px solid var(-
   -webkit-mask-image: radial-gradient(ellipse 60% 56% at 50% 46%, transparent 58%, #000 100%); mask-image: radial-gradient(ellipse 60% 56% at 50% 46%, transparent 58%, #000 100%);
 }
 .hero > * { position: relative; }
-.news { margin-bottom: clamp(36px, 7vh, 72px); padding: 4px 16px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); color: var(--accent); font-size: 13px; }
-.news::after, .more::after { content: " →"; }
-.news:hover { border-color: var(--accent); }
+.more::after { content: " →"; }
+/* Under the first screen, a quiet way down to the scenes. */
+.down { position: absolute; bottom: 28px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-right: 1px solid var(--dim); border-bottom: 1px solid var(--dim); transform: rotate(45deg); }
+.down:hover { border-color: var(--accent); }
 h1 { margin: clamp(36px, 6vh, 60px) 0 0; font-size: clamp(21px, 2.5vw, 31px); line-height: 1.35; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
 .hero .sub { margin: 18px 0 0; color: var(--mid); }
 .hero .sub span { display: block; }
 .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin: 34px 0 0; }
+/* The line to install, under his two lines: the first thing to copy. */
+.hero .get { margin: 30px 0 0; }
+.hero .get .cmd { width: fit-content; max-width: min(34rem, 100%); font-size: 14px; }
+.hero .acts { margin-top: 22px; }
 
-/* A section: the notched rule with its name, a heading, one sentence, the way into the manual. */
+/* The film of Flaude at work, large, right under the first screen. */
+/* As wide as the page allows while the whole film still fits on one screen under the bar. */
+main > section.film:not(.hero) { padding: 0 0 var(--gap); background: none; }
+.film video { display: block; width: 100%; max-width: calc((100svh - var(--bar) - 32px) * 16 / 9); height: auto; margin: 0 auto; background: var(--desk); border-color: var(--line); }
+@media (min-width: 1300px) { .film .wrap { width: min(86rem, 100vw - 4rem); } }
+
+/* A section: its name in the accent colour in a gap of one thin rule (as a tile's title sits in its frame), a heading,
+   one sentence, the way into the manual. */
 main > section:not(.hero) { padding: var(--gap) 0; }
 main > section:nth-of-type(odd):not(.hero) { background: color-mix(in srgb, var(--bg) 62%, var(--desk)); }
-.rule { display: flex; align-items: center; margin-bottom: 44px; color: var(--accent); font-size: 13px; line-height: 1; white-space: nowrap; }
-.rule::before, .rule::after { content: ""; height: 2px; background-repeat: no-repeat; }
-.rule::before { width: 40px; background-image: linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--line), var(--line)); background-size: 26px 2px, 100% 1px; background-position: right center, left center; }
-.rule::after { flex: 1; background-image: linear-gradient(90deg, var(--accent), var(--accent)), linear-gradient(var(--line), var(--line)); background-size: min(22%, 150px) 2px, 100% 1px; background-position: left center, left center; }
+.rule { display: flex; align-items: center; gap: .75em; margin-bottom: 44px; color: var(--accent); font-size: 13px; line-height: 1; white-space: nowrap; }
+.rule::before, .rule::after { content: ""; height: 1px; background: var(--line); }
+.rule::before { width: 18px; }
+.rule::after { flex: 1; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 40px; margin-bottom: 44px; }
 h2 { font-size: clamp(23px, 2.5vw, 28px); line-height: 1.35; letter-spacing: -.01em; text-wrap: balance; }
 .head .sub { max-width: 37rem; margin: 10px 0 0; color: var(--mid); }
@@ -92,20 +105,45 @@ h2 { font-size: clamp(23px, 2.5vw, 28px); line-height: 1.35; letter-spacing: -.0
 /* The live Flaude, staged as the screen it is. */
 .live { position: relative; border-color: var(--accent); background: var(--desk); box-shadow: 0 0 0 3px var(--desk), 0 0 0 4px color-mix(in srgb, var(--accent) 38%, var(--desk)), 0 30px 90px color-mix(in srgb, #000 30%, transparent); }
 .live iframe { display: block; width: 100%; height: min(78vh, 780px); min-height: 540px; border: 0; background: var(--desk); }
+/* On a wide screen the frame takes more than the text column: a workspace wants room. */
+@media (min-width: 1300px) { #demo .live { margin-inline: calc((min(86rem, 100vw - 4rem) - 100%) / -2); } }
 .live .shot { display: none; width: 100%; height: auto; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 26px 0 0; color: var(--mid); font-size: 13.5px; }
 .chips kbd { margin-right: .7em; }
 
-.two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 40px 72px; align-items: start; }
-.prose p { color: var(--mid); }
-.prose p:last-child { margin: 0; }
-#about .head { margin-bottom: 26px; }
-.creed { padding: 30px 30px 26px; border: 1px solid var(--line); border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--soft) 40%, transparent); }
-.creed .say { margin-bottom: 18px; font-size: 20px; line-height: 1.5; font-weight: 600; text-wrap: balance; }
-.creed p:last-child { margin: 0; color: var(--mid); font-size: 14px; }
+/* The turning points: each scene its line, then its picture, the width of the page. */
+.act h2 { font-size: clamp(25px, 3vw, 36px); }
+.scenes { display: grid; gap: clamp(48px, 7vw, 80px); }
+.scene { margin: 0; }
+.scene figcaption { max-width: 44rem; margin-bottom: 18px; font-size: clamp(16px, 1.5vw, 19px); line-height: 1.55; font-weight: 500; text-wrap: pretty; }
+.scene .screen { background: var(--desk); }
+.fig.term { justify-content: start; padding: clamp(18px, 3vw, 34px) clamp(18px, 4vw, 44px); background: color-mix(in srgb, var(--fg) 88%, var(--desk)); color: color-mix(in srgb, var(--desk) 86%, var(--fg));
+  font-size: clamp(11px, 1.4vw, 15px); line-height: 1.6; border-color: transparent; }
+/* The turn of mind, between the scenes and the live Flaude: one line, large, and nothing else. */
+.turn { padding: clamp(72px, 12vw, 140px) 0 0; text-align: center; }
+.turn .say { margin: 0; font-size: clamp(26px, 3.6vw, 44px); line-height: 1.3; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.turn .sub { margin: 18px 0 0; color: var(--mid); }
+/* The why page: the same scenes, told more quietly than a home page would. */
+.why main > section.why-top { padding: clamp(48px, 7vw, 80px) 0 0; background: none; }
+.why main > section.why-top + section { padding-top: 40px; }
+.why-top h1 { margin: 0; font-size: clamp(19px, 2vw, 24px); color: var(--mid); }
+.why .act h2 { font-size: clamp(20px, 2.2vw, 26px); }
+.why .scene figcaption { font-size: clamp(15px, 1.3vw, 17px); font-weight: 400; }
+.why main > section:nth-of-type(odd):not(.hero) { background: none; }
+.why .turn .say { font-size: clamp(22px, 2.6vw, 32px); }
+.why .turn { padding-bottom: var(--gap); }
+/* The two newest things, one line each, under the three. */
+.cols.also { margin-top: 28px; }
+main > section.turn + section { padding-top: clamp(48px, 6vw, 72px); background: none; }
 
 /* The ways to get it, one to a row: what it is called, what it does, the line to paste, never cut short. */
 .cards { display: grid; gap: 12px; }
+.one .card { padding: 22px 26px; border-color: var(--accent); }
+.one .cmd { font-size: 15px; }
+.others { margin-top: 18px; }
+.others summary { width: fit-content; color: var(--mid); font-size: 14px; cursor: pointer; }
+.others summary:hover { color: var(--fg); }
+.others .cards { margin-top: 14px; }
 .card { display: grid; grid-template-columns: 13rem minmax(0, 1fr) minmax(0, 30rem); align-items: center; gap: 10px 28px; padding: 16px 22px; border: 1px solid var(--line); background: color-mix(in srgb, var(--soft) 30%, transparent); }
 .card h3 { display: flex; align-items: baseline; gap: 14px; font-size: 17px; }
 .card h3 span { color: var(--dim); font-size: 12px; font-weight: 400; }
@@ -183,7 +221,7 @@ footer .small + .small { margin-top: -30px; }
   #top nav, #top .right > a:not(.btn):not(.lang) { display: none; }
   #top .right { margin-left: auto; gap: 16px; }
   .head { flex-direction: column; align-items: flex-start; margin-bottom: 32px; }
-  .cols, .two, .faq, .card { grid-template-columns: minmax(0, 1fr); }
+  .cols, .faq, .card { grid-template-columns: minmax(0, 1fr); }
   .card { padding: 18px; }
   .card h3 { justify-content: space-between; }
   .cols { gap: 28px 0; margin-top: 32px; }

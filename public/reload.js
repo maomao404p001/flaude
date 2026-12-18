@@ -106,5 +106,29 @@
     return { tiles, list, count: back.length };
   }
 
-  return { shouldReload, isBehind, packDrafts, readDrafts, readHeld, holdSentence, dropSentence, arrived, heldTarget, putBack, QUIET_MS };
+  // A restart takes a second or two: away for less than this is not worth a word.
+  const AWAY_MS = 6000;
+
+  /**
+   * What the page says while the server is away. A restart it was told of is a quiet word; trouble is said once,
+   * and only when the server has stayed away, however often the stream tries again meanwhile.
+   * @param {{quiet:()=>void, trouble:()=>void, later?:Function, cancel?:Function}} deps
+   */
+  function createAway({ quiet, trouble, later = (fn, ms) => setTimeout(fn, ms), cancel = (timer) => clearTimeout(timer) }) {
+    let timer = null;
+    let gone = false;
+    const lost = () => {
+      if (gone) return;
+      gone = true;
+      timer = later(trouble, AWAY_MS);
+    };
+    const back = () => {
+      if (timer !== null) cancel(timer);
+      timer = null;
+      gone = false;
+    };
+    return { resting: quiet, lost, back };
+  }
+
+  return { createAway, AWAY_MS, shouldReload, isBehind, packDrafts, readDrafts, readHeld, holdSentence, dropSentence, arrived, heldTarget, putBack, QUIET_MS };
 });

@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { dwindle, dividers, moveDivider, edgeSplit, columns, columnWidths, firstFor, stepAlong, MIN } = require('../public/layout.js');
 const Spaces = require('../public/spaces.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const BOX = { w: 1200, h: 800 };
 const round = (rects) => rects.map((r) => [r.x, r.y, r.w, r.h].map(Math.round));
@@ -110,7 +111,7 @@ test('shares: the workspace keeps them, tells every page, forgets a closed tile\
       newConvId: () => { seq += 1; return `c-m${seq}${dataDir.length}`; }, keepImage: () => 'i', saveDelayMs: 0 });
     return { ws, events };
   };
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-shares-'));
+  const dataDir = tempDir('flaude-shares-');
   const t = boot(dataDir);
   const a = t.ws.newTile();
   const b = t.ws.newTile();

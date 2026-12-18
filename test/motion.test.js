@@ -6,6 +6,7 @@ const path = require('path');
 const http = require('http');
 const { tidy } = require('../lib/tidy');
 const { actionOf } = require('../public/keys');
+const { tempDir } = require('./fixtures/tmp');
 
 test('motion: on unless the workspace says off; the system\'s reduced-motion setting no longer decides', () => {
   assert.equal(tidy({}, 'C:\\home').motion, true);
@@ -24,7 +25,7 @@ test('motion: Alt+Shift+Y switches it', () => {
 
 test('motion: the server keeps the switch in the workspace and tells every page', async () => {
   const { create } = require('../app');
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-motion-'));
+  const dataDir = tempDir('flaude-motion-');
   const app = create({ dataDir, spawnClaude: () => ({ send() {}, close() {}, interrupt() {} }), checkClaude: async () => 'ok',
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;

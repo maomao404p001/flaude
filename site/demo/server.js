@@ -5,8 +5,10 @@
  * from here. Nothing leaves the browser; a reload starts over.
  */
 (function (root) {
-  const lang = new URLSearchParams(root.location.search).get('lang') === 'en' ? 'en' : 'zh';
-  const seed = root.FlaudeDemoSeed.make(lang, Date.now());
+  const params = new URLSearchParams(root.location.search);
+  const lang = params.get('lang') === 'en' ? 'en' : 'zh';
+  // The frame on the site's page is narrower than a screen: it opens on two tiles; the full page has the busy desk.
+  const seed = root.FlaudeDemoSeed.make(lang, Date.now(), { embed: params.get('view') === 'embed' });
   const hex = (n) => Array.from(root.crypto.getRandomValues(new Uint8Array(n)), (b) => b.toString(16).padStart(2, '0')).join('');
   const uuid = () => { const h = hex(16); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
   const never = () => { throw new Error('not in the demo'); };

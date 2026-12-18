@@ -5,6 +5,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]).toString('base64');
 
@@ -16,7 +17,7 @@ async function boot() {
     procs.push(proc);
     return proc;
   };
-  const app = create({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-app-')), spawnClaude, checkClaude: async () => 'ok',
+  const app = create({ dataDir: tempDir('flaude-app-'), spawnClaude, checkClaude: async () => 'ok',
     detectModels: async () => ({ names: [], ask: async () => '' }), sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;
   const server = http.createServer(app.handler);

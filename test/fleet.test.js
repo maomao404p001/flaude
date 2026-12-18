@@ -9,6 +9,7 @@ const { createOthers } = require('../lib/others');
 const { readRunning } = require('../lib/running');
 const Unread = require('../public/unread.js');
 const { sortRows, trayOf, trays, inboxOf, tagOf, nextUnread } = require('../public/preview.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const UUID = '11111111-2222-3333-4444-555555555555';
 const OTHER = '99999999-2222-3333-4444-555555555555';
@@ -38,7 +39,7 @@ const sessionsOf = (list) => ({
 });
 
 function setup({ running = [], sessions = [SESSION], dataDir } = {}) {
-  const dir = dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-fleet-'));
+  const dir = dataDir || tempDir('flaude-fleet-');
   const claude = fakeClaude();
   const events = [];
   const emit = (type, data) => events.push({ type, data });
@@ -61,7 +62,7 @@ function setup({ running = [], sessions = [SESSION], dataDir } = {}) {
 const live = (patch = {}) => ({ pid: 4242, id: UUID, cwd: os.tmpdir(), name: '修上傳', status: 'idle', at: 9000, ...patch });
 
 test('running: the sessions Claude Code says are alive, read from its own files; a process that is gone is left out', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-run-'));
+  const dir = tempDir('flaude-run-');
   const put = (pid, body) => fs.writeFileSync(path.join(dir, `${pid}.json`), typeof body === 'string' ? body : JSON.stringify(body));
   put(11, { pid: 11, sessionId: UUID, cwd: 'C:\\proj', name: '修上傳', status: 'busy', updatedAt: 70, kind: 'interactive' });
   put(12, { pid: 12, sessionId: OTHER, cwd: 'C:\\x', status: 'idle', updatedAt: 60 });

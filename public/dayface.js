@@ -52,8 +52,23 @@
     return `<div class="row dl st-${line.state}${chosen ? ' on' : ''}${flourish ? ' justdone' : ''}" role="option" data-n="${n}">`
       + `<span class="dk">${line.state === 'done' ? '✓' : KIND_MARK[line.kind] || KIND_MARK.result}</span>`
       + `<div class="rb"><div class="rn"><span class="dt">${escapeHtml(line.text)}</span>${from}</div>`
-      + (under ? `<div class="ru">${escapeHtml(under)}</div>` : '') + holderLines(line) + partsHtml(line) + '</div>'
+      + (under ? `<div class="ru">${escapeHtml(under)}</div>` : '') + holderLines(line) + partsHtml(line) + triedHtml(line) + '</div>'
       + `<div class="rr"><span class="ds">${STATE_WORDS[line.state]}</span><span class="dw">${escapeHtml(holders(line))}</span></div></div>`;
+  }
+
+  /** A line made in a copy of the project: what it changed, its tests, a picture, and what can be done with it. */
+  function triedHtml(line) {
+    const tried = line.tried;
+    if (!tried) return '';
+    if (tried.ended) return tried.commit ? `<div class="dtr"><span>已收下 · commit ${escapeHtml(tried.commit)}</span></div>` : '';
+    const made = tried.result;
+    const tests = made && Number.isFinite(made.passed) ? (made.failed ? `<span class="bad">測試 ${made.failed} 個沒過</span>` : `<span>測試 ${made.passed} 過</span>`) : '';
+    const more = made && made.n > made.files.length ? `\n還有 ${made.n - made.files.length} 個` : '';
+    const names = made ? made.files.map((file) => `${file.path} +${file.added} −${file.removed}`).join('\n') + more : '';
+    const facts = !made ? '' : made.n === 0 ? '<span>沒有改檔案</span>' : `<span title="${escapeHtml(names)}">${made.n} 個檔 <b class="plus">+${made.added}</b> <b class="minus">−${made.removed}</b></span>`;
+    const shot = made && /^[\w-]+$/.test(String(made.shot || '')) ? `<a class="dshot" href="/look/${made.shot}" target="_blank" rel="noopener"><img src="/look/${made.shot}" alt="做好的樣子"></a>` : '';
+    const act = line.state === 'busy' ? '' : '<button type="button" class="ac-key" data-try="keep"><b>Alt+A</b> 收下</button><button type="button" class="ac-key" data-try="drop"><b>Alt+R</b> 退</button><button type="button" class="ac-key" data-try="talk"><b>Alt+O</b> 討論</button>';
+    return `${shot}<div class="dtr">${facts}${tests}${act}</div>`;
   }
 
   const addRowHtml = (n, chosen, empty) => `<div class="row dl add${chosen ? ' on' : ''}" role="option" data-n="${n}"><span class="dk">+</span>`
@@ -83,6 +98,7 @@
         : `寫下你的決定，Enter 存；沒打字按 Enter：請 ${name} 把選項攤開`;
     }
     if (needsTile(line)) return 'Claude 在問你問題：Enter 打開那一格回答（選項在那裡）';
+    if (line.tried && line.state !== 'busy') return 'Alt+A 收下　Alt+R 退　想改就打一句，Enter 叫它再改';
     if (line.reply) return '回它一句，Enter 送出（不用打開）；沒打字按 Enter 打開成一格';
     if (line.looks.length) return `補一句再按 Enter：請 ${name} 再查一次　Alt+D 完成`;
     return `Enter 交給 ${name}（${who && who !== 'claude' ? '只查不改' : '聊天'}）　Alt+P 選專案交出去　打字再 Enter：帶一句補充`;
@@ -94,6 +110,8 @@
     if (at === CHECK_ROW) return [['Enter', '記下'], ['↓', '看今天的每一條'], ['Esc', '先不管']];
     if (!view.lines[at]) return [['Enter', '寫下'], ['↑↓', '選'], ['Ctrl+↑', '打過的字'], ['Alt+Y', '昨天'], ['Esc', '收起來']];
     if ((view.lines[at].parts || []).length) return [['Alt+S', '收下這一條'], ['Alt+Shift+S', '不要這一條'], ['Alt+D', '完成'], ['Tab', '下個在等你的']];
+    const tried = view.lines[at].tried;
+    if (tried && !tried.ended) return [['Alt+A', '收下'], ['Alt+R', '退'], ['Alt+O', '打開來討論'], ['Enter', '回它一句'], ['Tab', '下個在等你的']];
     // The foot names five; the rest (again, order, take off, split) are on the keys page.
     return [['Alt+P', '選專案交出去'], ['Alt+M', '換誰做'], ['Alt+O', '打開成一格'], ['Alt+D', '完成'], ['Tab', '下個在等你的']];
   }

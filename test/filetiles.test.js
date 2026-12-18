@@ -7,6 +7,7 @@ const { createWorkspace } = require('../lib/workspace');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { tidy } = require('../lib/tidy');
+const { tempDir } = require('./fixtures/tmp');
 
 function workspace(dir) {
   const said = [];
@@ -17,7 +18,7 @@ function workspace(dir) {
 }
 
 test('filetiles: a file opens in a tile beside the focused one, and the same file again goes to that tile', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-filetiles-'));
+  const dir = tempDir('flaude-filetiles-');
   const { ws, said } = workspace(dir);
   const first = ws.snapshot().tiles[0];
   const { id } = ws.openFile('C:\\code\\webshop\\README.md');
@@ -27,14 +28,18 @@ test('filetiles: a file opens in a tile beside the focused one, and the same fil
   assert.equal(now.focus, id);
   assert.equal(now.files[id].path, 'C:\\code\\webshop\\README.md');
   assert.equal(now.convs[id], undefined, 'a file tile is not a conversation');
-  assert.equal(ws.openFile('c:\\CODE\\webshop\\readme.md').id, id, 'the same file, however it is spelled on Windows');
-  assert.equal(ws.snapshot().tiles.length, 2);
+  // Windows names a file in any case; elsewhere another spelling is another file.
+  const again = ws.openFile('c:\\CODE\\webshop\\readme.md').id;
+  if (process.platform === 'win32') assert.equal(again, id, 'the same file, however it is spelled on Windows');
+  else assert.notEqual(again, id, 'a name in another case is another file');
+  assert.equal(ws.openFile('C:\\code\\webshop\\README.md').id, id, 'the same name again is that tile');
+  assert.equal(ws.snapshot().tiles.length, process.platform === 'win32' ? 2 : 3);
   assert.ok(said.every((one) => one.type !== 'conv' || one.data), 'no empty conversation is told for a file tile');
   ws.shutdown();
 });
 
 test('filetiles: file tiles are kept across a restart, and closing one forgets it', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-filetiles-'));
+  const dir = tempDir('flaude-filetiles-');
   const { ws } = workspace(dir);
   const { id } = ws.openFile('C:\\code\\a.md');
   ws.shutdown();
@@ -53,4 +58,21 @@ test('filetiles: the workspace file keeps only file tiles of the right shape tha
   const got = tidy(saved, 'C:\\home');
   assert.deepEqual(Object.keys(got.files), ['f-0123456789ab']);
   assert.deepEqual(got.spaces[1].tiles, ['f-0123456789ab']);
+});
+
+test('filetiles: a site tile Claude opens goes beside its conversation, on its workspace, and takes no focus from him', () => {
+  const dir = tempDir('flaude-filetiles-');
+  const { ws } = workspace(dir);
+  const conv = ws.snapshot().tiles[0];
+  const notes = ws.openFile('C:\\code\\notes.md').id;
+  ws.goSpace(2);
+  const { id } = ws.openSite(conv, 'C:\\p\\tampermonkey-a\\a.user.js', 'http://127.0.0.1:30600/p/x/');
+  const now = ws.snapshot();
+  assert.equal(now.space, 2, 'he stays on the workspace he is on');
+  assert.deepEqual(now.spaces[1].tiles, [conv, id, notes], 'right after the conversation that asked');
+  assert.equal(now.spaces[1].focus, notes, 'the focus there is left where it was');
+  assert.deepEqual(now.files[id], { path: 'C:\\p\\tampermonkey-a\\a.user.js', site: 'http://127.0.0.1:30600/p/x/', at: now.files[id].at });
+  assert.equal(ws.openSite(conv, 'C:\\p\\tampermonkey-a\\a.user.js', 'http://127.0.0.1:30600/p/x/').id, id, 'the same site again is that tile');
+  assert.equal(ws.snapshot().spaces[1].tiles.length, 3);
+  ws.shutdown();
 });

@@ -17,24 +17,105 @@
     "install": "Install",
     "other": "繁體中文",
     "theme": "Theme",
-    "skip": "Skip to content"
+    "skip": "Skip to content",
+    "why": "Why"
   },
   "hero": {
-    "news": "New: the list is an inbox. Reply without opening",
     "h1": "Claude Code, out of the black window.",
     "sub": [
       "A desktop tiled with conversations, all keyboard.",
       "The point is finished work, not watching it run."
     ],
-    "get": "Get Flaude",
-    "try": "Try it on this page",
+    "try": "Try it first",
     "copy": "copy",
     "copied": "copied"
+  },
+  "video": {
+    "alt": "Flaude at work: several tiles busy at once, the one that finishes first lights up; an answer is a card, two words changed and it is sent."
+  },
+  "acts": [
+    {
+      "label": "terminal",
+      "h2": "In a terminal: strong, and blind",
+      "sub": "It reads files, runs commands, changes code. What it makes, it cannot see, and you get a column of text.",
+      "scenes": [
+        {
+          "line": "It writes a page, then asks you to open a browser and look.",
+          "alt": "In a terminal, Claude says the page is written and asks you to check it in a browser",
+          "fig": [
+            "$ claude",
+            "> make a sign-up page; submit works once the email is in",
+            "",
+            "● Write(signup.html)",
+            "  ⎿  Wrote 48 lines to signup.html",
+            "",
+            "● Done: signup.html.",
+            "  Please open it in your browser and check the submit button.",
+            "",
+            ">"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "a page",
+      "h2": "Give it a page: now it can see",
+      "sub": "What it makes opens in the tile, and it looks for itself. An answer is a card you edit and send.",
+      "scenes": [
+        {
+          "line": "It opens the page it made in the tile and looks: the submit button is grey. It fixes that and looks again.",
+          "alt": "Claude opens a sign-up page in the tile, sees the button is grey, fixes it and opens it again"
+        },
+        {
+          "line": "Change someone else's website with one sentence. It writes a userscript, opens the site in the tile beside, and looks to see that it worked.",
+          "alt": "Asked to take the ads off a forum, Claude looks at the page, writes a script, and in the tile beside the ads are gone and the busiest threads are marked"
+        },
+        {
+          "line": "An answer is a card. Change two words, press Alt+S, and it goes where it gets published.",
+          "alt": "Two words changed on an answer card, Alt+S, and the card says it was sent"
+        },
+        {
+          "line": "Tests run as a bar that fills. What changed is a before and after you can read.",
+          "alt": "A test run drawn as a row of cells, beside a before and after of the change"
+        }
+      ]
+    },
+    {
+      "label": "an OS",
+      "h2": "Then treat the page as the whole computer: everything on one screen",
+      "sub": "Tiles are windows, Alt is Super. Files, disk and the things you install are in it, and it is there when you are out.",
+      "scenes": [
+        {
+          "line": "Several things at once. The one that finishes lights up.",
+          "alt": "Three tiles at work, the first to finish lights up"
+        },
+        {
+          "line": "The file it is editing is open beside it, changing as it goes.",
+          "alt": "Claude edits a file on the left, the file tile on the right changes with it"
+        },
+        {
+          "line": "Alt+X: every project on this machine, how big, when it was last touched.",
+          "alt": "The files overview: each project with its size, last change and git state"
+        },
+        {
+          "line": "Send one line from your phone, and the desktop at home opens a tile and starts.",
+          "alt": "A sentence sent from elsewhere opens as a tile on the desktop"
+        },
+        {
+          "line": "One key changes the theme, and the whole desktop follows, wallpaper too.",
+          "alt": "Alt+T passing through the themes one after another"
+        }
+      ]
+    }
+  ],
+  "turn": {
+    "h2": "Damn. I am really leaving the terminal.",
+    "sub": "Back to the home page, and try it right there."
   },
   "demo": {
     "label": "demo",
     "h2": "Try it first",
-    "sub": "This is not a picture. It is the real Flaude with a canned Claude behind it. Click inside and use the keyboard.",
+    "sub": "Not a picture: the real Flaude, with a canned Claude behind it.",
     "link": "Open full page",
     "keys": [
       [
@@ -58,19 +139,8 @@
         "every key"
       ]
     ],
-    "alt": "Flaude: three conversations tiled, work in a project on the left, a chat at the top right",
+    "alt": "Flaude: two conversations, work in a project on the left, a chat on the right",
     "small": "This screen is too narrow for the live demo, so here is a screenshot. Open the page on a computer to try it right here."
-  },
-  "about": {
-    "label": "the idea",
-    "h2": "A tool should get the work finished.",
-    "body": [
-      "A terminal gives you one conversation at a time. It runs, you wait. It finishes, and you are somewhere else.",
-      "Flaude puts Claude Code in the browser: one tile, one conversation, the screen filled. While this one runs you talk to the next. Finished answers land in an inbox, and you clear them one by one, like messages.",
-      "The themes, the layout and the keys are already chosen, so it works the moment it opens. Disagree? The look is a few folders. Change all of it."
-    ],
-    "creed": "Do not watch the process. The result comes to you.",
-    "fact": "It is the same Claude: the Claude Code already logged in on your machine. No API key."
   },
   "install": {
     "label": "install",
@@ -94,7 +164,8 @@
         "b": "No packages to install. Enter the folder, npm start."
       }
     ],
-    "note": "Runs on Windows, macOS and Linux."
+    "note": "Runs on Windows, macOS and Linux.",
+    "more": "Other ways"
   },
   "features": {
     "inbox": {
@@ -136,26 +207,6 @@
         [
           "Hours against results",
           "Time at work, read by hour blocks. Past four hours it asks once whether the direction still holds."
-        ]
-      ]
-    },
-    "tiles": {
-      "label": "tiling",
-      "h2": "One tile each, the screen filled",
-      "sub": "No stacked windows, no hunting for a tab. Open a tile and the screen rearranges itself.",
-      "link": "Every key",
-      "cols": [
-        [
-          "Tiled or side by side",
-          "Alt+L changes the layout. Alt+M makes this tile full size."
-        ],
-        [
-          "Nine workspaces",
-          "Alt+1 to 9. One job to a workspace, none in the way of another."
-        ],
-        [
-          "The top bar",
-          "The time, how many are unread, how many are at work. Look up and you know."
         ]
       ]
     },
@@ -237,6 +288,16 @@
           "Replies set like an article",
           "Headings, tables, code and math, all set properly. Paste a picture with Ctrl+V and it goes along."
         ]
+      ],
+      "also": [
+        [
+          "A change, kept",
+          "Something Claude changed once by hand, once Flaude has seen it done again, is kept as a small program to run in any project."
+        ],
+        [
+          "From your phone",
+          "Open an https tunnel of your own and pair by QR code. Read the conversations, say something, answer its questions."
+        ]
       ]
     }
   },
@@ -246,7 +307,6 @@
     "h2": "Pick a theme, the whole page follows",
     "sub": "A theme changes everything at once: tiles, the top bar, the wallpaper. Click one and this site wears it too. Or press T.",
     "link": "Add one of your own",
-    "alt": "An empty workspace is the desktop: the wallpaper the theme draws, the time, the date",
     "dark": "dark",
     "light": "light",
     "hint": "↑↓ preview · Enter keeps it · Esc puts it back",
@@ -332,6 +392,10 @@
       [
         "Which systems?",
         "Windows, macOS and Linux, on Node.js 20 or newer. Developed on Windows; open an issue if something breaks."
+      ],
+      [
+        "Found a problem, or want something?",
+        "Both are welcome. Press Alt+Z and say in one line what is off; your Claude writes it up with the version, the system and the last error. You read it, edit it, and press submit on GitHub yourself."
       ],
       [
         "Is the interface in English?",

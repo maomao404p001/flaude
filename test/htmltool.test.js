@@ -12,6 +12,7 @@ const { harnessTag } = require('../lib/harness');
 const { readBack, checkReport } = require('../lib/readback');
 const { createRenders } = require('../lib/renders');
 const { createHtmlTool } = require('../lib/htmltool');
+const { tempDir } = require('./fixtures/tmp');
 
 test('htmldoc: a fragment is wrapped on one line, a whole document keeps its lines; the harness goes first', () => {
   const tag = '<script>H</script>';
@@ -105,7 +106,7 @@ test('readback: what the page sends is held to its shapes and sizes', () => {
 });
 
 test('renders: documents are kept under long random ids, read back by id only, and dropped with their item or past the cap', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-renders-'));
+  const dir = tempDir('flaude-renders-');
   let clock = 1000;
   const renders = createRenders({ dir, maxCount: 3, now: () => { clock += 1; return clock; } });
   const a = renders.put('<p>a</p>');
@@ -122,7 +123,7 @@ test('renders: documents are kept under long random ids, read back by id only, a
 });
 
 function toolFor({ pages = 1 } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-tool-'));
+  const dir = tempDir('flaude-tool-');
   const events = [];
   const attached = [];
   const tool = createHtmlTool({ renders: createRenders({ dir }), emit: (type, data) => events.push({ type, data }), pages: () => pages,
@@ -227,7 +228,7 @@ test('app: each claude process gets its own tools file and key; a call renders t
   const { create } = require('../app');
   const procs = [];
   const spawnClaude = (opts) => { const proc = { pid: 1, opts, sent: [], send: (t) => proc.sent.push(t), interrupt() {}, close() {}, control: () => 'c', respond() {}, refuse() {} }; procs.push(proc); return proc; };
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-html-'));
+  const dataDir = tempDir('flaude-html-');
   const app = create({ dataDir, port: 1, spawnClaude, checkClaude: async () => 'ok', detectModels: async () => ({ names: [], ask: async () => '' }),
     sessions: { list: async () => [], load: async () => null }, scout: async () => '' });
   await app.ready;
@@ -248,6 +249,7 @@ test('app: each claude process gets its own tools file and key; a call renders t
     const tools = JSON.parse(fs.readFileSync(how.mcpConfig, 'utf8')).mcpServers.flaude;
     assert.equal(tools.env.FLAUDE_TOOL_URL, 'http://127.0.0.1:1/tool/html');
     assert.match(tools.env.FLAUDE_TOOL_KEY, /^[0-9a-f]{64}$/);
+    assert.deepEqual(Object.keys(tools).sort(), ['args', 'command', 'env', 'type'], 'nothing an older Claude Code would not know');
     assert.equal(fs.statSync(path.dirname(how.mcpConfig)).isDirectory(), true);
     how.onRow({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 'toolu_9', name: 'mcp__flaude__Html', input: { html: '<b>x</b>' } }] } });
     assert.equal((await call('/tool/html', { key: 'f'.repeat(64), args: { html: 'x' } })).status, 403);

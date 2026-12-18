@@ -160,23 +160,5 @@
     return { value: value.slice(0, token.from) + put + value.slice(token.to), caret: token.from + put.length };
   }
 
-  const WINDOW_NAMES = { five_hour: '5 小時', seven_day: '本週' };
-  const two = (n) => String(n).padStart(2, '0');
-  const dayTime = (at) => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
-
-  /**
-   * The subscription's limits for the bar: how much of each window is used.
-   * @param {null|{windows:Array<{name:string, used:number, resetsAt:number}>}} limits  @param {number} now
-   * @returns {{text:string, title:string, level:string}} empty text when nothing is known
-   */
-  function limitsText(limits, now) {
-    const windows = limits && Array.isArray(limits.windows) ? limits.windows.filter((one) => WINDOW_NAMES[one.name] && (!one.resetsAt || one.resetsAt > now)) : [];
-    if (windows.length === 0) return { text: '', title: '', level: '' };
-    const most = Math.max(...windows.map((one) => one.used));
-    return { text: windows.map((one) => `${WINDOW_NAMES[one.name]} ${one.used}%`).join(' · '),
-      title: `訂閱額度用了多少（Claude Code 回報的）。${windows.filter((one) => one.resetsAt).map((one) => `${WINDOW_NAMES[one.name]}在 ${dayTime(one.resetsAt)} 重算`).join('，')}`,
-      level: most >= 90 ? 'red' : most >= 75 ? 'yellow' : '' };
-  }
-
-  return { MODES, modeOf, modeName, nextMode, heldHint, openAsk, startState, askStep, askHtml, diffHtml, tokenAt, commandsFor, insertPick, limitsText, askHint, diffLines };
+  return { MODES, modeOf, modeName, nextMode, heldHint, openAsk, startState, askStep, askHtml, diffHtml, tokenAt, commandsFor, insertPick, askHint, diffLines };
 });

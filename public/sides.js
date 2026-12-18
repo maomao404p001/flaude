@@ -29,6 +29,8 @@
     let conv = '';
     let shut = false;
     let timer = 0;
+    // Which models are out of quota until when (lib/others.js): said beside their names on the bar.
+    let rests = {};
     try { shut = localStorage.getItem(SHUT_KEY) === '1'; } catch { /* a page without storage just starts open */ }
 
     const column = (name) => (columns[conv] && columns[conv][name]) || blank(name);
@@ -38,7 +40,9 @@
         const { status } = column(name);
         const sign = status === 'running' || status === 'waiting' ? '<span class="spin"></span>' : status === 'done' ? '●' : status === 'none' || status === 'resting' ? '–' : '';
         // The sign has its place whether or not there is one: a model that starts answering does not push the bar's items along.
-        return `<span class="mb ${escapeHtml(status)}">${escapeHtml(name)}<i class="ms">${sign}</i></span>`;
+        const until = rests[name] > Date.now() ? new Date(rests[name]) : null;
+        const rest = until ? `<i class="rest" data-tip-text="${escapeHtml(`${name} 額度用完，${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')} 恢復前先不問它`)}">${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}</i>` : '';
+        return `<span class="mb ${escapeHtml(status)}">${escapeHtml(name)}${rest}<i class="ms">${sign}</i></span>`;
       }).join('');
     }
 
@@ -128,7 +132,10 @@
 
     holder.addEventListener('click', onClick);
 
+    function setRests(next) { rests = next && typeof next === 'object' ? { ...next } : {}; drawBadge(); }
+
     return {
+      setRests,
       setModels, onColumn, toggle,
       names: () => names,
       /** The views of this conversation that are there to be carried: which model, and which of its answers. */

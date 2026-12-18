@@ -8,6 +8,7 @@ const { paletteOf, cssOf, createThemes } = require('../lib/themes');
 const { createBarFile } = require('../lib/barfile');
 const { PALETTES } = require('../public/palette.js');
 const { STYLES } = require('../public/wall.js');
+const { tempDir } = require('./fixtures/tmp');
 
 const BUILT_IN = path.join(__dirname, '..', 'themes');
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
@@ -17,7 +18,7 @@ const OMARCHY = ['mode = "dark"', '', 'accent = "#7aa2f7"', 'muted = "#414868"',
   'red = "#f7768e"', 'yellow = "#e0af68"', 'green = "#9ece6a"', 'magenta = "#ad8ee6"'].join('\n');
 
 function scratch() {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-themes-'));
+  const dataDir = tempDir('flaude-themes-');
   const put = (name, text) => {
     fs.mkdirSync(path.join(dataDir, 'themes', name), { recursive: true });
     fs.writeFileSync(path.join(dataDir, 'themes', name, 'colors.toml'), text);
@@ -153,7 +154,7 @@ test('docs: the theme and the bar written out in docs/themes.md are ones Flaude 
 });
 
 test('bar file: with nothing in the data folder the bar is the one Flaude comes with', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-bar-'));
+  const dataDir = tempDir('flaude-bar-');
   const bar = createBarFile({ dataDir });
   assert.deepEqual(bar.read(), { left: ['workspaces'], center: ['clock', 'day'], right: ['limits', 'inbox', 'models', 'theme'], scripts: [], note: '' });
   fs.writeFileSync(path.join(dataDir, 'bar.json'), JSON.stringify({ left: ['clock', 'weather'], right: ['workspaces'] }));

@@ -12,6 +12,7 @@ const { actionOf, KEYS } = require('../public/keys.js');
 const { createWorkspace } = require('../lib/workspace');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
+const { tempDir } = require('./fixtures/tmp');
 
 test('spacename: a name is trimmed, cut to its cap, cleared when empty, and only for workspaces 1-9', () => {
   assert.deepEqual(spaces.withName({}, 2, '  webshop  '), { 2: 'webshop' });
@@ -43,7 +44,7 @@ test('spacename: Alt+Shift+R renames the workspace being looked at, and the help
 });
 
 test('spacename: the server keeps a name in the workspace file and gives it to every page', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-spacename-'));
+  const dataDir = tempDir('flaude-spacename-');
   const make = () => createWorkspace({ store: createStore(dataDir), emit: () => {}, others: createOthers({ emit: () => {} }),
     spawnClaude: () => ({ send() {}, interrupt() {}, close() {} }), relayAt: 250000, homeDir: 'C:\\home', chatDir: 'C:\\data\\chat',
     saveBaton: () => 'b.md', sessions: { list: async () => [], load: async () => null }, keepImage: () => 'i', saveDelayMs: 0 });

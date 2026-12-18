@@ -390,3 +390,34 @@ test('queue: a sentence that waited notes where its own turn begins, when the tu
   assert.equal(second.heardAfter, answer.id, 'the first turn answered after the second sentence was said');
   assert.equal(items.find((it) => it.text === '一').heardAfter, undefined, 'nothing came between: nothing is noted');
 });
+
+test('work in a project: the sentence waits for what must come first there, and says what Flaude did meanwhile', async () => {
+  let release = null;
+  const t = setup({ loaded: { cwd: 'C:\\work\\shop', chat: false }, deps: { beforeRound: () => new Promise((resolve) => { release = resolve; }) } });
+  t.conv.submit({ text: '再幫我看一下' });
+  assert.equal(t.conv.snapshot().state.mode, 'chat', 'the round is on: a sentence after it waits in line');
+  await wait(20);
+  assert.deepEqual(t.claude.procs[0].sent, [], 'not handed to claude while an action is writing, or before the picture is taken');
+  // The action the person ran from the line ends meanwhile: its card is put in, with what Claude is to be told.
+  t.conv.card({ said: '把主色換成紅色', text: 'x' }, '<flaude-action>\nran css-color\n</flaude-action>');
+  release();
+  assert.ok(await until(() => t.claude.procs[0].sent.length === 1));
+  assert.deepEqual(t.claude.procs[0].sent, ['<flaude-action>\nran css-color\n</flaude-action>\n\n再幫我看一下']);
+  t.claude.reply(t.claude.procs[0], '好', 100);
+  // A wait that fails is no reason to keep the sentence; one that is stopped meanwhile is not sent after all.
+  const failing = setup({ loaded: { cwd: 'C:\\work\\shop', chat: false }, deps: { beforeRound: () => Promise.reject(new Error('no')) } });
+  failing.conv.submit({ text: '嗨' });
+  assert.ok(await until(() => failing.claude.procs[0].sent.length === 1));
+  let hold = null;
+  const stopped = setup({ loaded: { cwd: 'C:\\work\\shop', chat: false }, deps: { beforeRound: () => new Promise((resolve) => { hold = resolve; }) } });
+  stopped.conv.submit({ text: '嗨' });
+  await wait(10);
+  assert.equal(stopped.conv.stop(), true);
+  hold();
+  await wait(30);
+  assert.deepEqual(stopped.claude.procs[0].sent, [], 'Claude never had it');
+  assert.equal(stopped.claude.procs[0].interrupted, false);
+  assert.equal(stopped.conv.snapshot().state.mode, 'idle');
+  assert.deepEqual(stopped.items().map((it) => [it.kind, Boolean(it.unsent)]), [['user', true], ['line', false]]);
+  assert.equal(stopped.conv.lost().text, '嗨', 'Enter on an empty line says it again');
+});

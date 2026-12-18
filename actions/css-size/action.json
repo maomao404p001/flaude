@@ -1,0 +1,11 @@
+{
+  "name": "css-size",
+  "says": "放大或縮小：字級、間距、圓角（指定 CSS 變數或屬性，乘上一個倍數）",
+  "params": [
+    { "name": "which", "kind": "text", "hint": "變數（--radius）或屬性（font-size、padding、gap、border-radius）" },
+    { "name": "times", "kind": "number", "hint": "乘上多少：1.2 是放大兩成，0.8 是縮小兩成" },
+    { "name": "element", "kind": "element", "optional": true, "hint": "只改這一條規則：.hero h1，或 .hero h1 @ style.css:12" }
+  ],
+  "where": "有樣式表的網站；不填 element 時，全站那個屬性都會一起變",
+  "made": "2026-12-15T00:00:00.000Z"
+}

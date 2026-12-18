@@ -7,8 +7,9 @@ const path = require('path');
 const { create } = require('../app');
 const { loadPage } = require('../lib/page');
 const { countBusy, busyLine, pagesLine, countPages, stopWhenQuiet } = require('../lib/resting');
+const { tempDir } = require('./fixtures/tmp');
 
-const tmp = (name) => fs.mkdtempSync(path.join(os.tmpdir(), `flaude-${name}-`));
+const tmp = (name) => tempDir(`flaude-${name}-`);
 
 async function boot(extra = {}) {
   const procs = [];

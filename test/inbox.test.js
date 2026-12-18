@@ -160,7 +160,7 @@ test('a sentence the server holds as not arrived is offered again in the list, i
 
 test('a bubble says where its sentence stands when it is not simply said', () => {
   // The drawing module is the page's own: it is given the two it leans on, as the page gives them.
-  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeLive: require('../public/live.js') };
+  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js') };
   require('../public/view.js');
   const { describe } = global.self.FlaudeView;
   delete global.self;

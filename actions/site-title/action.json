@@ -1,0 +1,9 @@
+{
+  "name": "site-title",
+  "says": "把網站的名字（站名）換掉：分頁標題、頁面上的大標、manifest 裡的名稱",
+  "params": [
+    { "name": "title", "kind": "text", "hint": "新的名字" }
+  ],
+  "where": "有 index.html 的網站",
+  "made": "2026-12-15T00:00:00.000Z"
+}

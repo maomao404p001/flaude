@@ -78,5 +78,15 @@
     return rows.filter((row) => row.name.toLowerCase().includes(words) || row.cwd.toLowerCase().includes(words));
   }
 
-  return { bytes, ago, gitWords, sizeWords, topLine, filterRows, untouched, UNTOUCHED_DAYS };
+  /**
+   * What stands where the rows would: listing until the server has answered once; then, on a machine with no
+   * project at all, that there is none and where one is made, since an empty sheet that still says "listing"
+   * reads as stuck.
+   */
+  function noneWords({ loaded, total }) {
+    if (!loaded) return '正在列專案…';
+    return total ? '沒有符合的專案' : '這台電腦還沒有專案。在聊天裡按 Alt+G，選「開新專案」，就有第一個。';
+  }
+
+  return { bytes, ago, gitWords, sizeWords, topLine, filterRows, untouched, noneWords, UNTOUCHED_DAYS };
 });

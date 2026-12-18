@@ -11,6 +11,7 @@ const { checkImages, createShelf } = require('../lib/images');
 const { claudeArgs, userLine, BASE_ARGS } = require('../lib/claude');
 const { checkLayout, checkName, checkTarget } = require('../lib/http');
 const { summarize, lastExchange } = require('../lib/sessions');
+const { tempDir } = require('./fixtures/tmp');
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const UUID = '11111111-2222-3333-4444-555555555555';
@@ -37,7 +38,7 @@ function fakeClaude() {
 }
 
 function setup(extra = {}) {
-  const dataDir = extra.dataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-tiles-'));
+  const dataDir = extra.dataDir || tempDir('flaude-tiles-');
   const claude = extra.claude || fakeClaude();
   const events = [];
   const emit = (type, data) => events.push({ type, data });
@@ -179,7 +180,7 @@ test('a restart brings back the tiles, their order, the focus, the names and wha
 });
 
 test('a conversation saved by the single-conversation Flaude becomes the first tile', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-old-'));
+  const dataDir = tempDir('flaude-old-');
   fs.writeFileSync(path.join(dataDir, 'state.json'), JSON.stringify({ cwd: os.tmpdir(), chat: false, sessionId: UUID, started: true,
     turns: 4, baggage: 90000, items: [{ id: 'i1', kind: 'user', text: '舊的對話', era: 0 }] }));
   const t = setup({ dataDir });
@@ -189,7 +190,7 @@ test('a conversation saved by the single-conversation Flaude becomes the first t
 });
 
 test('a saved workspace that names something that is not a conversation is not followed there', () => {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-bad-'));
+  const dataDir = tempDir('flaude-bad-');
   fs.writeFileSync(path.join(dataDir, 'workspace.json'), JSON.stringify({ tiles: ['..\\..\\x', 'c-ok'], focus: '..\\..\\x',
     convs: { '..\\..\\x': { name: 'x' }, 'c-ok': { name: '留著的', summary: { chat: true } }, 'c-null': null } }));
   const t = setup({ dataDir });
@@ -347,7 +348,7 @@ test('a conversation tells when it has gone quiet, once per round', () => {
 });
 
 test('pictures: those of a sentence not yet answered are held in the data folder, and only until it is', () => {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-shelf-')), 'images');
+  const dir = path.join(tempDir('flaude-shelf-'), 'images');
   const shelf = createShelf({ dir });
   const a = shelf.put({ type: 'image/png', data: PNG });
   const b = shelf.put({ type: 'image/png', data: PNG });

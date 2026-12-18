@@ -8,6 +8,9 @@
  *                   --now: do not wait   --wait <seconds>: how long to wait at most (default 600)
  * flaude .          (or any folder) open a tile to work in that folder, starting Flaude in the background if it is not running
  * flaude open       Flaude in its own app window: the installed app if there is one, else Chrome or Edge with --app
+ * flaude update     the newest version of the public main now (waits for work to end; --now: do not wait)
+ *
+ * The server runs as a child of this program (lib/supervise.js), so it can swap itself for a new version and be started again.
  */
 const { spawn } = require('child_process');
 const fs = require('fs');
@@ -18,7 +21,8 @@ const root = path.join(__dirname, '..');
 const mark = require(path.join(root, 'public', 'mark.js'));
 const dataDir = process.env.FLAUDE_DATA_DIR || process.env.KE_DATA_DIR || path.join(os.homedir(), '.flaude');
 const pidFile = path.join(dataDir, 'flaude.pid');
-const command = process.argv[2] || 'run';
+// A flag alone (`flaude --no-open`) is the plain run with that flag.
+const command = !process.argv[2] || process.argv[2].startsWith('--') ? 'run' : process.argv[2];
 
 function readPid() {
   try { return JSON.parse(fs.readFileSync(pidFile, 'utf8')); } catch { return null; }
@@ -38,7 +42,7 @@ function start() {
   fs.mkdirSync(dataDir, { recursive: true });
   const log = path.join(dataDir, 'flaude.log');
   const out = fs.openSync(log, 'a');
-  const child = spawn(process.execPath, [path.join(root, 'server.js')], { detached: true, windowsHide: true, stdio: ['ignore', out, out] });
+  const child = spawn(process.execPath, [__filename, 'run'], { detached: true, windowsHide: true, stdio: ['ignore', out, out] });
   child.unref();
   const port = process.env.FLAUDE_PORT || process.env.KE_PORT || 4497;
   process.stdout.write(`\n${mark.text(true)}\n\nflaude: http://127.0.0.1:${port}\nlog: ${log}\n`);
@@ -156,7 +160,65 @@ async function openApp() {
   process.stdout.write(`flaude: ${url} in ${how}\n`);
 }
 
-if (command === 'run') require(path.join(root, 'server.js'));
+/** The server as a child, started again after it updates itself (lib/supervise.js). */
+function run() {
+  const { supervise, putBackFrom } = require(path.join(root, 'lib', 'supervise.js'));
+  const flags = process.argv.slice(2).filter((one) => one.startsWith('--'));
+  const probation = Number(process.env.FLAUDE_UPDATE_PROBATION_MS);
+  const watching = supervise({
+    spawnServer: () => spawn(process.execPath, [path.join(root, 'server.js'), ...flags], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true }),
+    putBack: putBackFrom(dataDir),
+    say: (line) => process.stdout.write(`${line}\n`),
+    exit: (code) => process.exit(code),
+    ...(Number.isFinite(probation) && probation > 0 ? { probationMs: probation } : {}),
+  });
+  // Ctrl+C reaches the server too, and it ends by itself; a second one ends it at once.
+  let asked = 0;
+  const onStop = () => { asked += 1; if (asked > 1) watching.stop(); };
+  process.on('SIGINT', onStop);
+  process.on('SIGTERM', () => watching.stop());
+}
+
+/** `flaude update`: asked of the running server, or done here when none runs. */
+async function update() {
+  const running = readPid();
+  if (running && isAlive(running.pid)) return updateRunning(running);
+  const { installOf, latestOf, prepare, swap, sideOf, sourceOf } = require(path.join(root, 'lib', 'update.js'));
+  const url = sourceOf(process.env, require(path.join(root, 'package.json')));
+  const install = await installOf({ root, url });
+  if (!install.clean) { process.stdout.write(`flaude: this copy does not update itself (${install.reason})\n`); process.exitCode = 1; return; }
+  const latest = await latestOf({ url });
+  if (!latest) { process.stdout.write('flaude: could not reach the public main\n'); process.exitCode = 1; return; }
+  if (latest === install.current) { process.stdout.write('flaude: already the newest\n'); return; }
+  const ready = await prepare({ root, kind: install.kind, url, from: install.current, side: sideOf(root, install.kind, os.tmpdir()) });
+  await swap({ root, kind: install.kind, from: install.current, ready });
+  process.stdout.write(`flaude: updated to ${ready.date.slice(0, 10)}\n${ready.subjects.map((one) => `  ${one}`).join('\n')}\n`);
+}
+
+async function updateRunning(running) {
+  const ask = asker(running.port);
+  const until = Date.now() + waitMs;
+  for (let told = false; ;) {
+    const said = await ask('/api/update', { force: flag('--now') }).catch(() => ({ status: 0, body: { error: 'it does not answer' } }));
+    if (said.status === 200 && said.body.already) { process.stdout.write('flaude: already the newest\n'); return; }
+    if (said.status === 200) break;
+    if (!said.body.busy || Date.now() >= until) { process.stdout.write(`flaude: ${said.body.error || said.status}\n`); process.exitCode = 2; return; }
+    if (!told) { process.stdout.write('flaude: waiting for the work to end (--now does not wait)\n'); told = true; }
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+  process.stdout.write('flaude: updating; it starts again by itself\n');
+  // Up again on the same port once the new version answers.
+  for (let tries = 0; tries < 120; tries += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const back = readPid();
+    if (back && back.pid !== running.pid && isAlive(back.pid)) { process.stdout.write('flaude is back up\n'); return; }
+  }
+  process.stdout.write('flaude has not come back yet: see its window or the log\n');
+  process.exitCode = 1;
+}
+
+if (command === 'run') run();
+else if (command === 'update') update().catch((err) => { process.stdout.write(`flaude: the update did not go through: ${err.message}\n`); process.exitCode = 1; });
 else if (command === 'open') openApp();
 else if (command === 'start') start();
 else if (command === 'stop') stop();
@@ -164,6 +226,6 @@ else if (command === 'restart') restart();
 else if (command === 'status') status();
 else if (isFolder(command)) here(command);
 else {
-  process.stdout.write('usage: flaude [start|stop|restart|status|open|<folder>]\n');
+  process.stdout.write('usage: flaude [start|stop|restart|status|open|update|<folder>]\n');
   process.exitCode = 1;
 }

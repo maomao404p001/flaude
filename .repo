@@ -1,7 +1,7 @@
 {
   "repo": 1,
   "name": "flaude",
-  "what": "Claude Code in a browser page instead of the terminal: tiled conversations driven from the keyboard, lean chats beside work in a project, a board for the day, an Html tool with which Claude renders pages in the browser and reads back what happened, a Look tool with which it reads the pages a project serves on localhost in a headless Chrome or Edge (with the stylesheet line behind each layout problem), files opened in tiles beside the conversation (rendered markdown, an editor, pictures), a read-only file manager over the projects (last Claude work, git state, size and its heavy parts, free disk), outside things installed on the desk (sites opened as windows beside it, receivers an edited answer can be sent to), and a door for other programs.",
+  "what": "Claude Code in a browser page instead of the terminal: tiled conversations driven from the keyboard, lean chats beside work in a project, a board for the day, things left undone ticked and done each in a git worktree to be taken or dropped, an Html tool with which Claude renders pages in the browser and reads back what happened, a Look tool with which it reads the pages a project serves on localhost in a headless Chrome or Edge (with the stylesheet line behind each layout problem), files opened in tiles beside the conversation (rendered markdown, an editor, pictures), a read-only file manager over the projects (last Claude work, git state, size and its heavy parts, free disk), outside things installed on the desk (sites opened as windows beside it, receivers an edited answer can be sent to), actions (a change Claude made once by hand, kept as a small program with blanks after Flaude has seen it reproduce that change, and run again on any project without being thought out again, by Claude or with no turn at all when a sentence typed into a work tile is plainly that action; each run is a line in the project's ledger), a door for other programs, and a phone paired by QR code through a private https tunnel, with a page of its own made for one hand and notices when a conversation waits or is done (off unless remote.json turns it on).",
   "kind": "app",
   "status": "building",
   "work": {
@@ -23,6 +23,12 @@
       "what": "Stop the Flaude that was started in the background, by its own process id.",
       "how": "cli",
       "cli": "node bin/flaude.js stop"
+    },
+    {
+      "id": "update",
+      "what": "Bring a clean install of Flaude up to the public main now: asked of the running server (it waits for work to end; --now does not), or done in place when none runs. A development copy is never changed.",
+      "how": "cli",
+      "cli": "node bin/flaude.js update"
     },
     {
       "id": "open",

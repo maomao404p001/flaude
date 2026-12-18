@@ -1,7 +1,8 @@
 /**
  * The site's only script: the theme (the OS's light or dark to begin with; a click on a name or a small tile
  * chooses one; T or Alt+T opens the menu in the middle, as in Flaude itself, where the arrows show a theme
- * before it is taken), and the copy buttons. The Flaude in the frame hears of a change through storage, and
+ * before it is taken), the copy buttons, and the loops and the film, which play only while on screen.
+ * The Flaude in the frame hears of a change through storage, and
  * this page hears of its. The words of the page do not need any of this.
  */
 (function () {
@@ -80,16 +81,36 @@
   rows.forEach((row) => row.addEventListener('mouseenter', () => { if (!menu.hidden) paint(row.dataset.pick); }));
   // The Flaude in the frame puts the caret in its own input when it starts. Until the visitor goes in (a click,
   // or Tab), the keys stay with this page: a T pressed while reading must not be typed into the demo.
+  // (The why page has no live Flaude.)
   const frame = document.querySelector('.live iframe');
   const TAB_MS = 600;
   let inside = false;
   let tabbedAt = 0;
-  frame.addEventListener('pointerenter', () => { inside = true; });
-  frame.addEventListener('pointerleave', () => { inside = false; });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Tab') tabbedAt = Date.now(); });
-  self.addEventListener('blur', () => setTimeout(() => {
-    if (document.activeElement === frame && !inside && Date.now() - tabbedAt > TAB_MS) { frame.blur(); self.focus(); }
-  }, 0));
+  if (frame) {
+    frame.addEventListener('pointerenter', () => { inside = true; });
+    frame.addEventListener('pointerleave', () => { inside = false; });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Tab') tabbedAt = Date.now(); });
+    self.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement === frame && !inside && Date.now() - tabbedAt > TAB_MS) { frame.blur(); self.focus(); }
+    }, 0));
+  }
+  // The film shows its controls only while it has the focus (a click or Tab); without script they stay.
+  all('.film video').forEach((video) => {
+    video.controls = false;
+    video.addEventListener('focus', () => { video.controls = true; });
+    video.addEventListener('blur', () => { video.controls = false; });
+  });
+  // The scenes' loops and the film play only while one is on screen, and not at all for a reader who asked for less motion:
+  // then the first frame stands as a still.
+  const loops = all('video.loop');
+  const still = self.matchMedia('(prefers-reduced-motion: reduce)');
+  if (loops.length && 'IntersectionObserver' in self) {
+    const seen = new IntersectionObserver((entries) => entries.forEach(({ target, isIntersecting }) => {
+      if (isIntersecting && !still.matches) target.play().catch(() => { /* the poster stays */ });
+      else target.pause();
+    }), { threshold: 0.35 });
+    loops.forEach((video) => seen.observe(video));
+  }
   // A theme changed inside the frame (Alt+T there) is followed out here.
   self.addEventListener('storage', (event) => { if (event.key === KEY && names.includes(event.newValue)) { theme = event.newValue; paint(theme); } });
   self.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!read()) { theme = pick('', prefersDark()); paint(theme); } });

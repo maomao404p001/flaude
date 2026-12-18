@@ -1,0 +1,11 @@
+{
+  "name": "css-color",
+  "says": "換一個顏色：指定 CSS 變數（--accent），或指定現在的顏色（#b45309），換成新的顏色",
+  "params": [
+    { "name": "from", "kind": "text", "hint": "變數名（--accent），或現在的顏色（#b45309）" },
+    { "name": "color", "kind": "color", "hint": "新的顏色，例如 #2563eb" },
+    { "name": "element", "kind": "element", "optional": true, "hint": "只改這一條規則：.btn，或 .btn @ style.css:12；這時 from 也可以是屬性（background）" }
+  ],
+  "where": "有樣式表的網站；用 CSS 變數管顏色的最準",
+  "made": "2026-12-15T00:00:00.000Z"
+}

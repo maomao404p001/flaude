@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Flaude · 配對這支手機</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/pair.css">
+</head>
+<body>
+<main>
+  <h1>Flaude</h1>
+  <section id="ask" hidden>
+    <p>這支手機要連到你電腦上的 Flaude。配好之後，它能看你的對話、能叫 Claude 在那台電腦上做事。</p>
+    <label for="name">幫這支手機取個名字（電腦上會列出來）</label>
+    <input id="name" maxlength="40" autocomplete="off">
+    <button id="go" type="button">配對</button>
+  </section>
+  <section id="scan">
+    <p>在電腦上的 Flaude 按 <kbd>Alt+Shift+M</kbd>，再用這支手機掃畫面上的 QR 碼。</p>
+  </section>
+  <p id="said" role="status"></p>
+</main>
+<script src="/pair.js"></script>
+</body>
+</html>

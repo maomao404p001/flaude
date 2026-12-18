@@ -1,0 +1,33 @@
+/* 回報問題 (public/reportsheet.js): one line to say it, then the draft as a block, as a block is in a thread. */
+#report .sheet { width: min(640px, 94vw); padding: 22px 22px 2.6em; }
+#report .sheet:focus { outline: none; }
+#report-body p { margin: 10px 0; }
+#report-body .dim { color: var(--dim); }
+#report-body .rlast { color: var(--red); font-size: .9em; }
+/* The one line is the new-project sheet's (.newp-field), at the same size. */
+#report .rsay { font-size: calc(16px * var(--z)); }
+#report .rsay::placeholder { color: var(--faint); }
+.rwhere { color: var(--mid); }
+.rwhere b { color: var(--fg); font-weight: 600; }
+.rnote { color: var(--green); font-size: .9em; }
+/* The draft: a block with its own 編輯 · 複製 set into its top edge at the right, as on a block in a thread. */
+.rblock { position: relative; margin: 18px 0 8px; }
+.rctl { position: absolute; right: 8px; top: 0; transform: translateY(-50%); display: flex; gap: 2px; background: var(--bg); }
+.rctl button { padding: 0 7px; font: inherit; font-size: calc(12px * var(--z)); line-height: 1.8; color: var(--dim); background: transparent; border: 0; cursor: pointer; }
+.rctl button:hover, .rctl button:focus-visible { color: var(--accent); }
+#report-draft, .redit { display: block; width: 100%; box-sizing: border-box; max-height: 46vh; margin: 0; padding: 12px 14px; overflow: auto;
+  font-family: var(--mono, inherit); font-size: calc(12.5px * var(--z)); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere;
+  color: var(--fg); background: color-mix(in srgb, var(--fg) 5%, transparent); border: 1px solid var(--line); border-radius: 3px; }
+.redit { height: 46vh; resize: none; outline: none; border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.rwriting { color: var(--mid); }
+.rwriting .dots i { font-style: normal; }
+@keyframes r-dot { from { opacity: .2; } to { opacity: 1; } }
+html:not([data-motion="off"]) .rwriting .dots i { animation: r-dot .9s ease-in-out infinite alternate; }
+html:not([data-motion="off"]) .rwriting .dots i:nth-child(2) { animation-delay: .3s; }
+html:not([data-motion="off"]) .rwriting .dots i:nth-child(3) { animation-delay: .6s; }
+/* 回報這個 after a red notice: quiet until the pointer is on it. */
+#note.none { display: none; }
+#note-text { overflow: hidden; text-overflow: ellipsis; }
+#note-rep { flex: none; margin-left: .9em; padding: 0 7px; font: inherit; line-height: 1.6; color: var(--dim); background: transparent;
+  border: 1px solid var(--line); border-radius: 3px; cursor: pointer; }
+#note-rep:hover, #note-rep:focus-visible { color: var(--accent); border-color: var(--accent); }

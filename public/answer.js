@@ -14,7 +14,7 @@
   // Not in sight (a tool line its question stands for), or not of this turn yet (a sentence waiting its turn).
   const passedOver = (item) => (item.kind === 'tool' && item.asked === true) || (item.kind === 'user' && item.queued === true);
   // What a turn ends at: the thread's end, the next thing the person said or ran themselves (a `!` command), a relay or a stop.
-  const endsTurn = (item) => !item || item.kind === 'user' || item.kind === 'line' || (item.kind === 'tool' && item.own === true);
+  const endsTurn = (item) => !item || item.kind === 'user' || item.kind === 'line' || item.kind === 'act' || (item.kind === 'tool' && item.own === true);
 
   /**
    * The thread in the order its turns happened. A sentence said while a turn was at work stands where it

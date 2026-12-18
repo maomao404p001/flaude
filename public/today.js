@@ -35,7 +35,8 @@
 
     const isOpen = () => !$('day').hidden;
     const line = () => (view && at >= 0 ? view.lines[at] : null) || null;
-    const note = (words) => { $('day-state').textContent = words || ''; };
+    /** @param {boolean} [good] something done, not something refused */
+    const note = (words, good = false) => { $('day-state').textContent = words || ''; $('day-state').classList.toggle('good', good); };
 
     /** The strokes still drawing; each row's animations carried on from where they were by a negative delay. */
     function carryMarks(now) {
@@ -116,6 +117,14 @@
 
     const hand = (one, more = {}) => ask('/api/day/hand', { line: one.id, ...(who !== 'claude' ? { who } : {}), ...(say.value.trim() ? { extra: say.value.trim() } : {}), ...more });
 
+    /** 收下 or 退 a line whose work stands in a copy of the project (lib/trywork.js); what came of it is said under the rows. */
+    async function settle(one, how) {
+      if (!one || !one.tried || one.tried.ended || sending) return;
+      sending = true;
+      note(how === 'keep' ? '正在放進專案…' : '正在退掉…', true);
+      try { const made = await post(`/api/tries/${how}`, { line: one.id }); await again(); note(made.says, true); } catch (err) { note(err.message); } finally { sending = false; }
+    }
+
     async function openTile(conv) {
       try { await post('/api/open', { id: conv }); close(); } catch (err) { note(err.message); }
     }
@@ -153,6 +162,8 @@
         ? ask('/api/day/part', { line: one.id, take: !event.shiftKey }, { keep: true })
         : !one.splitting && !event.shiftKey && ask('/api/day/split', { line: one.id }, { keep: true })),
       KeyO: (one) => one && one.reply && openTile(one.reply),
+      KeyA: (one) => settle(one, 'keep'),
+      KeyR: (one) => settle(one, 'drop'),
       KeyD: (one) => one && ask('/api/day/done', { line: one.id, done: !one.done }, { keep: true }),
       KeyX: (one) => one && ask('/api/day/remove', { line: one.id }, { keep: true }),
       ArrowUp: (one) => one && ask('/api/day/move', { line: one.id, dir: -1 }, { keep: true }),
@@ -189,7 +200,8 @@
       if (!bar) return;
       lamp.textContent = Day.barText(bar);
       lamp.classList.toggle('due', Boolean(bar.due));
-      lamp.title = bar.due ? `已經做了 ${bar.due} 小時，按 Alt+J 看一下方向` : '今天在場多久、拿到幾個結果。點一下看時間（Alt+H）';
+      // Its words show on hover and on keyboard focus (public/tip.js).
+      lamp.dataset.tipText = bar.due ? `已經做了 ${bar.due} 小時，按 Alt+J 看一下方向` : `${root.FlaudeTip.HELP_WORDS.day}點一下看時間（Alt+H）。`;
     }
 
     /** A sign of the person in this page. Time in other windows cannot be seen from here. */
@@ -206,8 +218,12 @@
       const el = event.target.closest('.row');
       if (!el || !view) return;
       at = Number(el.dataset.n);
+      const pressed = event.target.closest('[data-try]');
+      const one = line();
       draw();
       say.focus();
+      if (pressed && pressed.dataset.try === 'talk') openTile(one.reply);
+      else if (pressed) settle(one, pressed.dataset.try);
     });
     $('day-check').addEventListener('click', () => { if (view && view.check) { at = Face.CHECK_ROW; draw(); say.focus(); } });
     $('day').addEventListener('mousedown', (event) => { if (event.target === $('day')) close(); });

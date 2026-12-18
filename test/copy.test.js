@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const { copyOf, REAL_SESSIONS } = require('../lib/copy');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 const HOME = path.join(os.tmpdir(), 'home-of-someone');
 
@@ -26,8 +27,8 @@ test('copy: only the default folder is the main copy; one setting opens a copy t
 const OUTSIDE = '22222222-3333-4444-5555-666666666666';
 
 async function boot(walled) {
-  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-copy-'));
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'webshop-'));
+  const dataDir = tempDir('flaude-copy-');
+  const work = tempDir('webshop-');
   const asked = { loads: [], takes: 0 };
   const sessions = {
     list: async () => [{ id: OUTSIDE, cwd: work, at: Date.now(), title: '終端機裡的對話', turns: 3, baggage: 10 }],

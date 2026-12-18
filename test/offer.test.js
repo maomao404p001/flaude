@@ -11,6 +11,7 @@ const path = require('path');
 const { offerOf, carryPlan, offerHtml, liveOffer } = require('../public/offer.js');
 const { projectNamed, chatPromptText } = require('../lib/chatprompt');
 const { create } = require('../app');
+const { tempDir } = require('./fixtures/tmp');
 
 test('offer: only the answer\'s last line, in the fixed form, is an offer; the rest of the answer is shown as it was', () => {
   const said = '結論：要改 Flaude 的 CSS，這裡改不了。\n\n帶去做事：flaude';
@@ -95,8 +96,8 @@ test('offer: the chat is told the fixed line and the names of the projects, name
 test('offer: POST /api/handoff with a project name opens work there; a name not on the list is refused', async () => {
   const procs = [];
   const spawnClaude = (opts) => { const proc = { pid: 1, opts, sent: [], send: (text) => proc.sent.push(text), interrupt() {}, close() {}, control: () => 'c', respond() {}, refuse() {} }; procs.push(proc); return proc; };
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-offer-'));
-  const shop = fs.mkdtempSync(path.join(os.tmpdir(), 'webshop-'));
+  const dir = tempDir('flaude-offer-');
+  const shop = tempDir('webshop-');
   const app = create({ dataDir: dir, spawnClaude, checkClaude: async () => 'ok', detectModels: async () => ({ names: [], ask: async () => '' }),
     sessions: { list: async () => [], load: async () => null }, scout: async () => '', handoffTimeoutMs: 2000,
     projects: { list: async () => [{ cwd: shop, name: 'webshop', at: 1 }] } });
@@ -130,7 +131,7 @@ test('offer: POST /api/handoff with a project name opens work there; a name not 
 });
 
 test('offer: in the thread the line is a button, not words; the answer above it is drawn as it was', () => {
-  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeLive: require('../public/live.js') };
+  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js') };
   delete require.cache[require.resolve('../public/view.js')];
   require('../public/view.js');
   const { describe } = global.self.FlaudeView;
@@ -148,4 +149,21 @@ test('offer: the line is never carried as text, even when the chat ends its hand
   assert.equal(usable(`${body}\n\n帶去做事：flaude`), body);
   assert.equal(usable(`${body}\n帶去做事：`), body);
   assert.equal(usable('帶去做事：flaude'), '', 'nothing left to carry');
+});
+
+test('offer: 回報問題 as a button, from one fixed last line, its sentence kept as words', () => {
+  const { reportOfferOf, reportOfferHtml } = require('../public/offer.js');
+  assert.deepEqual(reportOfferOf('聽起來是 Flaude 本身的問題。\n\n回報問題：按 Alt+R 之後畫面一直轉'), { say: '按 Alt+R 之後畫面一直轉', body: '聽起來是 Flaude 本身的問題。' });
+  assert.equal(reportOfferOf('回報問題：x\n之後再說'), null, 'not the last line: prose');
+  assert.equal(reportOfferOf('```\n回報問題：x'), null, 'inside an unclosed code block it is code');
+  assert.equal(reportOfferOf('帶去做事：webshop'), null);
+  const html = reportOfferHtml({ say: '<b>壞了</b>' });
+  assert.match(html, /回報這個問題/);
+  assert.ok(!html.includes('<b>壞了'), 'the sentence is escaped');
+});
+
+test('offer: the chat prompt lets Claude offer a report of Flaude\'s own faults, once a conversation', () => {
+  const text = fs.readFileSync(path.join(__dirname, '..', 'lib', 'chat-prompt.md'), 'utf8');
+  assert.match(text, /`回報問題：/);
+  assert.match(text, /at most once in a conversation/i);
 });

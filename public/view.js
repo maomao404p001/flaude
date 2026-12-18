@@ -9,11 +9,14 @@
   const { render, escapeHtml, carriedOf } = root.FlaudeMd;
   const { askHtml, diffHtml, diffLines } = root.FlaudeAsking;
   const { agentHtml } = root.FlaudeAgents;
-  const { offerOf, offerHtml } = root.FlaudeOffer;
+  const { offerOf, offerHtml, reportOfferOf, reportOfferHtml } = root.FlaudeOffer;
   const { boxHtml } = root.FlaudeHtml;
   const { runHtml } = root.FlaudeTestBar;
   const { statHtml } = root.FlaudeDiff;
+  const { readOutput, tailOf, htmlOf } = root.FlaudeToolOut;
   const { madeAt, tookText } = root.FlaudeLive;
+  // Flaude's own three tools of the action system are named as the page names them, not by their MCP names.
+  const ACTION_TOOL = /^mcp__flaude__(Actions|Act|Keep)$/;
   // An edit this short is shown open: it is read faster than it is clicked.
   const OPEN_LINES = 16;
   // The plan Claude Code writes to its own folder is shown as the plan it then asks about, not twice.
@@ -53,7 +56,7 @@
     const count = `<span class="ecount"><b class="plus">+${into}</b>${out ? ` <b class="minus">-${out}</b>` : ''}</span>${statHtml(out, into)}`;
     // An edit that failed says why under its line, whether or not the change itself is folded.
     const shown = shownOutput(item);
-    const failed = item.isError && item.result && !shown.whole ? `<pre>${escapeHtml(item.result)}</pre>` : '';
+    const failed = item.isError && item.result && !shown.whole ? wholeOutput(item) : '';
     return `<details class="tool edit${item.isError ? ' bad' : ''}"${out + into <= OPEN_LINES && !PLAN_FILE.test(item.diff.file) ? ' open' : ''}><summary><span class="tn">${escapeHtml(item.name)}</span>`
       + `<span class="ts">${escapeHtml(baseName(item.diff.file))}</span>${count}</summary>${diffHtml(item.diff)}${failed}</details>${shown.html}`;
   }
@@ -69,29 +72,36 @@
    * @returns {{html:string, whole:boolean}} whole: all of the output is in it, so the fold need not repeat it
    */
   function shownOutput(item) {
-    const text = String(item.result || '').replace(/\s+$/, '');
+    const { text, pieces } = readOutput(item.result);
     if (!text || (item.isError && SAID_NO.test(text)) || (!item.isError && !COMMANDS.includes(item.name))) return { html: '', whole: false };
-    const rows = text.split('\n');
-    const short = rows.length <= OUT_LINES && text.length <= OUT_CHARS;
+    // Short as it was printed: JSON set out on more lines is still shown, and scrolls inside its box.
+    const short = text.split('\n').length <= OUT_LINES && text.length <= OUT_CHARS;
     if (!short && !item.isError) return { html: '', whole: false };
-    const tail = rows.slice(-OUT_LINES).join('\n').slice(-OUT_CHARS);
-    const more = short ? '' : `<span class="more">${rows.length > OUT_LINES ? `前面還有 ${rows.length - OUT_LINES} 行` : '前面還有'}，點上面那行看全部</span>\n`;
-    return { html: `<pre class="to${item.isError ? ' bad' : ''}">${more}${escapeHtml(short ? text : tail)}</pre>`, whole: short };
+    const end = short ? { pieces, lines: 0, cut: false } : tailOf(pieces, OUT_LINES, OUT_CHARS);
+    const more = end.cut ? `<span class="more">${end.lines ? `前面還有 ${end.lines} 行` : '前面還有'}，點上面那行看全部</span>\n` : '';
+    return { html: `<pre class="to${item.isError ? ' bad' : ''}">${more}${htmlOf(end.pieces)}</pre>`, whole: !end.cut };
   }
+
+  /** All of what a tool gave back, inside its fold: drawn as the short output is. */
+  const wholeOutput = (item) => `<pre class="tr${item.isError ? ' bad' : ''}">${htmlOf(readOutput(item.result).pieces)}</pre>`;
 
   function toolHtml(item) {
     const blocked = hookSaidNo(item);
     if (item.diff && !blocked) return editHtml(item);
     // A file it works on: its name opens the file in a tile (public/client.js), the whole path on hover.
-    const fileAt = item.file ? ` fl" data-path="${escapeHtml(item.file)}" title="打開 ${escapeHtml(item.file)}` : '';
-    const summary = item.summary ? `<span class="ts${fileAt}">${escapeHtml(item.summary)}</span>` : '';
+    // An action run or kept (lib/actiontool.js): the line says which in the person's words, and opens its run.js.
+    const act = item.html && item.html.act ? item.html.act : null;
+    const path = act ? act.file : item.file;
+    const fileAt = path ? ` fl" data-path="${escapeHtml(path)}" title="打開 ${escapeHtml(path)}` : '';
+    const words = act ? `${act.kept ? '記成動作：' : '套了 '}${act.says}` : item.summary;
+    const summary = words ? `<span class="ts${fileAt}">${escapeHtml(words)}</span>` : '';
     // A test run is drawn as its bar (public/testbar.js); what it printed stays in the fold.
     const shown = blocked ? { html: '', whole: false } : item.run ? { html: runHtml(item.run), whole: false } : shownOutput(item);
-    const result = blocked ? `<p class="hw">${escapeHtml(hookWords(item.result))}</p>` : item.result && !shown.whole ? `<pre>${escapeHtml(item.result)}</pre>` : '';
-    return `<details class="tool${item.isError ? ' bad' : ''}"${blocked ? ' open' : ''}><summary><span class="tn">${escapeHtml(item.name)}</span>${summary}`
+    const result = blocked ? `<p class="hw">${escapeHtml(hookWords(item.result))}</p>` : item.result && !shown.whole ? wholeOutput(item) : '';
+    return `<details class="tool${item.isError ? ' bad' : ''}"${blocked ? ' open' : ''}><summary><span class="tn">${escapeHtml(act || ACTION_TOOL.test(item.name) ? '動作' : item.name)}</span>${summary}`
       + `${blocked ? '<span class="hk">被 hook 擋下</span>' : ''}${stateHtml(item, blocked)}</summary><pre>${escapeHtml(item.detail || '')}</pre>${result}</details>${shown.html}`
       // A sub-agent it started: one quiet line under it, live (public/agents.js).
-      + agentHtml(item.agent, Date.now())
+      + agentHtml(item.agent, Date.now(), COMMANDS.includes(item.name))
       // What the Html tool rendered: the frame and what Claude read back (public/htmlframe.js).
       + boxHtml(item.html);
   }
@@ -115,6 +125,8 @@
   function lineHtml(item) {
     const text = escapeHtml(item.text);
     const arrow = text.lastIndexOf('→');
+    // A hand-off's line says what 行李 and 只帶 N 字 mean on hover and on keyboard focus (public/tip.js).
+    if (/只帶 \d+ 字/.test(item.text)) return `<span tabindex="0" data-tip="carried">${text}</span>`;
     if (!item.relay || arrow === -1) return `<span>${text}</span>`;
     return `<span>${text.slice(0, arrow + 1)}<b class="drop">${text.slice(arrow + 1)}</b></span>`;
   }
@@ -122,17 +134,22 @@
   /** @returns {{className:string, parts:string[]|null, html:string, blocks:Array}} what one item looks like */
   function describe(item, askState) {
     if (item.kind === 'ask') return { className: `msg askrow${item.state === 'open' ? ' open' : ''}`, parts: null, html: askHtml(item, askState ? askState(item) : null), blocks: [] };
-    // Where a sentence stands when it is not simply said (the words are in prose.css): waiting its turn, never arrived, cut off by a restart.
-    const flags = `${item.queued ? ' queued' : ''}${item.unsent ? ' unsent' : ''}${item.cut ? ' cut' : ''}`;
+    // Where a sentence stands when it is not simply said (the words are in prose.css): waiting its turn, never arrived, cut off by a restart;
+    // and a sentence said from a paired phone.
+    const flags = `${item.queued ? ' queued' : ''}${item.unsent ? ' unsent' : ''}${item.cut ? ' cut' : ''}${item.phone ? ' phone' : ''}`;
     if (item.kind === 'user') return { className: `msg user${flags}`, parts: null, html: userHtml(item), blocks: [] };
     // own: a `!` command the person ran themselves (lib/bang.js), marked `!` in the prompt column.
     if (item.kind === 'tool') return { className: `msg toolrow${item.asked ? ' asked' : ''}${item.own ? ' own' : ''}${isRunning(item) ? ' running' : ''}`, parts: null, html: toolHtml(item), blocks: [] };
+    // What Flaude did itself on a sentence from the line, or offers to keep (public/actcard.js).
+    if (item.kind === 'act') return { className: `msg act${item.offer ? ' keepit' : ''}${item.undone ? ' undone' : ''}`, parts: null, html: item.picks ? (root.FlaudePicks ? root.FlaudePicks.html(item) : '') : root.FlaudeActCard.html(item), blocks: [] };
     if (item.kind === 'line') return { className: 'msg line', parts: null, html: lineHtml(item), blocks: [] };
     if (item.kind === 'error') return { className: 'msg error', parts: null, html: escapeHtml(item.text), blocks: [] };
     // An answer ending in `帶去做事：<project>` shows that line as a button, not as words (public/offer.js).
+    // One ending in `回報問題：<sentence>` shows it as a button that opens 回報問題 with the sentence in it.
     const offer = offerOf(item.text);
-    const out = render(offer ? offer.body : item.text, { lead: Boolean(item.first), ask: true });
-    const parts = offer ? out.parts.concat(offerHtml(offer, false)) : out.parts;
+    const report = offer ? null : reportOfferOf(item.text);
+    const out = render(offer ? offer.body : report ? report.body : item.text, { lead: Boolean(item.first), ask: true });
+    const parts = offer ? out.parts.concat(offerHtml(offer, false)) : report ? out.parts.concat(reportOfferHtml(report)) : out.parts;
     return { className: `msg text${item.first ? ' first' : ''}`, parts, html: '', blocks: out.blocks };
   }
 

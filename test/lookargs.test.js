@@ -38,7 +38,7 @@ test('lookargs: anything off this machine, another scheme, or Flaude itself is r
 
 test('lookargs: a call is taken in its shapes with each value held to its limits', () => {
   const plain = checkLook({ url: 'http://localhost:3000' }, 4497);
-  assert.deepStrictEqual(plain.value, { url: 'http://localhost:3000/', viewports: [1280], height: 900, measure: [], waitFor: null, steps: [] });
+  assert.deepStrictEqual(plain.value, { url: 'http://localhost:3000/', viewports: [1280], height: 900, measure: [], read: [], sets: [], waitFor: null, steps: [] });
   const big = checkLook({ url: 'http://localhost:3000', viewports: [390, 99999, 50, 'x', 1280, 800, 1024, 1440], height: 99999,
     measure: ['.a', 3, 'b'.repeat(500)], wait_for: 999999 }, 4497).value;
   assert.deepStrictEqual(big.viewports, [390, 2000, 200, 1280]);

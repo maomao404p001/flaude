@@ -83,9 +83,12 @@ Alt is the main key (a web page never receives Super). `?` shows this sheet in t
 | Alt+Shift+Enter | pick a project and open a work tile in its folder |
 | Alt+G | take this chat's conclusion to work in a project; from a work tile, take where it stands to a chat beside it (and back) |
 | Alt+Shift+G | 開新的: take this chat's conclusion to a new project folder, named as you type (the full path shown under it) |
+| Tab (empty line) | take in the grey sentence: what Claude guesses you say next |
+| Alt+Shift+J | what this conversation has not done yet, to tick: each ticked thing is done in a copy of the project and comes back to Alt+J, to take (Alt+A) or drop (Alt+R) |
 | Alt+J | today: the outcomes to get done, handed out to the AIs, with time at work |
 | Alt+H | time: how long you were there today, how long the AIs worked, turns and commits; D opens every day's record |
 | Alt+R | update: when the bar says a new version is ready, switch to it now (what you typed stays) |
+| Alt+Z | report a problem: say in one line what is off; your Claude writes it up, you read and edit it, then send it yourself on GitHub |
 | Alt+U (or Ctrl+K) | the list: every conversation in trays (unread, at work, read, closed). Type and Enter answers the chosen one without opening it; Enter alone opens it; Tab jumps to the next unread; Alt+N starts one in the background; Alt+B forks; Alt+A marks read |
 | Alt+← ↑ ↓ → | move to the tile in that direction |
 | Alt+Shift+← ↑ ↓ → | swap with the tile in that direction |
@@ -106,6 +109,7 @@ Alt is the main key (a web page never receives Super). `?` shows this sheet in t
 | Alt+Shift+S | 存檔: save the latest answer as a markdown file in the data folder's `docs/`; its name under the card opens it |
 | Alt+X | 檔案: every project with its last Claude work, git state, size and heavy parts, free disk; Enter works there, Shift+Enter chats about it, Ctrl+Enter opens its README, Alt+C copies the path; read-only |
 | Alt+V | what the focused tile's Claude carries: instructions, rules, memory, skills, MCP, hooks (also `/memory`) |
+| Enter (in a work tile) | 動作: a sentence that is plainly a change made before and kept as a small program with blanks, with every blank said, is done by Flaude itself: no turn, no tokens, a card in the thread, Ctrl+Z on an empty line takes it back. Anything else goes to Claude as always; you never choose ([docs/actions.md](docs/actions.md), 中文) |
 | Alt+End | to the latest, following it (End on an empty line too); scrolling up stops following |
 | Ctrl+S | in a file tile: save it (a file opens in a tile from Alt+V, a file link or a diff's file name) |
 | Ctrl+Shift+V | in a markdown file tile: rendered or source |
@@ -138,6 +142,16 @@ As in Omarchy, the look is folders and small files you can add to, in Flaude's d
 The format, with complete examples, is one page: [docs/themes.md](docs/themes.md).
 
 ![An empty workspace is a desktop: the wallpaper the theme draws, the time, the day](assets/desktop.png)
+
+## What you can hook up
+
+One page, [docs/hooking-up.md](docs/hooking-up.md), with the steps for each:
+
+- **Your phone or another program**, through the door (a Telegram bot is about 60 lines; only your own chat id gets answers).
+- **A service that takes text**: an answer you edited, sent with Alt+S to a webhook of yours.
+- **A website as a window** beside Flaude, on Alt+K.
+- **Another machine**: an ssh tunnel to the page.
+- **Claude's own additions** (MCP servers, skills, CLAUDE.md) come from Claude Code itself; Alt+V shows them.
 
 ## Installed things
 
@@ -263,6 +277,10 @@ text). Claude Code keeps its own transcripts where it always does; conversations
 up in Flaude's list too. One that is still running there is shown with its live state (at work / waiting) and
 can be read but not answered from Flaude: one conversation never runs in two places. Fork it (Alt+B) to carry on here.
 
+**Found a problem, or want something?** Both are welcome. Press Alt+Z (or 回報這個 beside a red notice), say it in
+one line, and your own Claude writes it up with the facts Flaude knows (version, system, the last error). You see all
+of it first; Flaude opens GitHub's new-issue page and you press submit there. Flaude never sends it by itself.
+
 **Why is my number not 7k?** The first chat message carries Claude Code's own system prompt and little else.
 What a work conversation carries depends on your rules, skills and MCP servers.
 
@@ -271,7 +289,7 @@ What a work conversation carries depends on your rules, skills and MCP servers.
 Issues and pull requests are welcome.
 
 ```
-npm test         # node --test, no dependencies
+npm test         # node --test, at most six files at once, then slow/selfupdate.js alone; fails if a test leaves a temp folder (dev/runtests.js)
 npm run demo     # a Flaude with a canned Claude on http://127.0.0.1:4498: for working on the page without spending quota
 npm run site     # builds the website into _site and serves it on http://127.0.0.1:4496/flaude/
 ```

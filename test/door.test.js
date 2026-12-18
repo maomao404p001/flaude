@@ -12,6 +12,7 @@ const { create } = require('../app');
 const { createDoorClient } = require('../examples/door-client');
 const { doorEvents, askOf, answerOf } = require('../lib/doorevents');
 const { readToken, makeToken } = require('../lib/doortoken');
+const { tempDir } = require('./fixtures/tmp');
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]).toString('base64');
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -21,7 +22,7 @@ const until = async (check, ms = 3000) => {
   return false;
 };
 
-async function boot({ dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-door-')) } = {}) {
+async function boot({ dataDir = tempDir('flaude-door-') } = {}) {
   const procs = [];
   const spawnClaude = (opts) => {
     const proc = { opts, sent: [], images: [], answered: [], send: (text, images) => { proc.sent.push(text); proc.images.push(images || []); },
@@ -74,6 +75,8 @@ test('door: a conversation is started in the background, as a chat or as work on
     const chat = await t.door.start({ text: '晚餐吃什麼' });
     assert.match(chat.conv, /^c-/);
     const work = await t.door.start({ text: '修登入', project: 'SHOP' });
+    // Work in a project is handed to claude once the project's picture is taken (lib/actiontool.js ready): a moment later.
+    assert.ok(await until(() => t.procs.length === 2 && t.procs[1].sent.length === 1, 10000));
     assert.deepEqual(t.procs.map((proc) => [proc.opts.lean, proc.opts.cwd === t.dataDir, proc.sent[0]]), [[true, false, '晚餐吃什麼'], [false, true, '修登入']]);
     await assert.rejects(t.door.start({ text: 'x', project: 'nosuch' }), /找不到.*nosuch/);
     await assert.rejects(t.door.start({ project: 'shop' }), /沒有內容/);
@@ -241,7 +244,7 @@ test('door client: the event stream comes back after the connection is cut, not 
 });
 
 test('door token: one that another start has just written is taken, not written over', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-tok-'));
+  const dir = tempDir('flaude-tok-');
   const first = readToken(dir);
   const mode = fs.statSync(path.join(dir, 'door.token')).mode;
   assert.equal(readToken(dir), first);

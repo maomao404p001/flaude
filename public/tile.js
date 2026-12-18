@@ -8,20 +8,20 @@
   const { hueOf } = root.FlaudePalette;
   const { escapeHtml } = root.FlaudeMd;
   const A = root.FlaudeAsking;
-  const { STEPS, showing } = root.FlaudeWelcome;
+  const { stepsFor, showing } = root.FlaudeWelcome;
   const PIC_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
   const MAX_PICS = 8;
   const MAX_PIC_BYTES = 5 * 1024 * 1024;
   const SMALL = 560;
   const SETUP = {
-    missing: ['這台電腦還沒裝 Claude Code。', '在終端機執行 <code>npm install -g @anthropic-ai/claude-code</code>，裝好後重新整理這一頁。'],
+    missing: ['這台電腦還沒裝 Claude Code。', '在終端機執行 <code>npm install -g @anthropic-ai/claude-code</code> 裝好，再執行 <code>claude auth login</code> 用你的訂閱登入，然後重新整理這一頁。'],
     login: ['Claude Code 還沒登入。', '在終端機執行 <code>claude auth login</code>，登入後重新整理這一頁。'],
   };
   const HTML = '<div class="frame">'
     // The frame's line and its light while the tile works (style.css), cut where the header stands (public/framecut.js).
     + '<div class="cut" aria-hidden="true"><div class="edge"></div><div class="glow"></div></div>'
-    + '<header class="th"><span class="where"><b class="kind"></b><span class="wn"></span></span><span class="st"></span><span class="mdl" title="這一格用的模型。打 /model 換"></span><span class="pm" role="button"></span><span class="turns"></span><span class="bag" title="行李：每說一句，Claude 要重讀的份量。太重的時候會自己接力到新的一場。"></span></header>'
-    + '<div class="scroll" tabindex="-1"><div class="col"><div class="hello"></div><div class="thread"></div></div><div class="room"></div>'
+    + '<header class="th"><span class="where"><b class="kind"></b><span class="wn"></span></span><span class="st"></span><span class="mdl" title="這一格用的模型。打 /model 換"></span><span class="pm" role="button" tabindex="0" data-tip="pm"></span><span class="turns" tabindex="0" data-tip="turns"></span><span class="bag" tabindex="0" data-tip="bag"></span></header>'
+    + '<div class="scroll" tabindex="-1"><div class="col"><div class="hello"></div><div class="thread"></div><div class="trybar" hidden><button type="button" class="ac-key trygo">還沒做的，挑幾件去做 <b>Alt+Shift+J</b></button></div></div><div class="room"></div>'
     // The end out of sight, said at the bottom of the view (public/follow.js); it takes no room itself.
     + '<div class="tailbox"><button type="button" class="tail" hidden></button></div></div>'
     // The working line: out of the thread, so however far it is scrolled the line stays above the input.
@@ -38,8 +38,8 @@
   const SENT_PICS = 5;
 
   /** The first minute: what this is in a sentence, and a few things to try that tick off as they are done. */
-  function welcomeHtml(welcome) {
-    const steps = STEPS.map((step) => `<li class="${welcome.done[step.id] ? 'done' : ''}"><span class="tick">${welcome.done[step.id] ? '[x]' : '[ ]'}</span>`
+  function welcomeHtml(welcome, hasModels) {
+    const steps = stepsFor(hasModels).map((step) => `<li class="${welcome.done[step.id] ? 'done' : ''}"><span class="tick">${welcome.done[step.id] ? '[x]' : '[ ]'}</span>`
       + `<span class="td">${escapeHtml(step.does)}</span><kbd>${escapeHtml(step.keys)}</kbd></li>`).join('');
     return root.FlaudeMark.html()
       + '<p class="lead">用鍵盤跟 Claude 說話、做事，一格是一場對話。</p>'
@@ -49,14 +49,14 @@
   }
 
   /** An empty tile says what kind it is, in one line. */
-  function helloHtml(summary, setup, welcome) {
+  function helloHtml(summary, setup, welcome, hasModels) {
     const trouble = SETUP[setup];
     if (trouble) return `<p class="lead">${trouble[0]}</p><p>${trouble[1]}</p>`;
     if (summary && !summary.chat) {
       return `<p>做事：在 <b>${escapeHtml(baseName(summary.cwd))}</b> 這個資料夾裡動手，帶著你的規則和工具。說要做什麼就開始。</p>`
         + '<p class="dim">要討論方向時按 <kbd>Alt+G</kbd>：旁邊開一格聊天（輕、便宜），談完再按一次帶回這一格。</p>';
     }
-    if (showing(welcome)) return welcomeHtml(welcome);
+    if (showing(welcome)) return welcomeHtml(welcome, hasModels);
     return '<p>聊天：輕、便宜，只能讀檔和上網查。有結論再按 <kbd>Alt+G</kbd> 帶去專案裡做事。</p>';
   }
 
@@ -99,6 +99,7 @@
     }
     let summary = null;
     let setup = 'ok';
+    let hasModels = false;
     let welcome = { done: {}, off: true };
     let items = {};
     let order = [];
@@ -115,7 +116,9 @@
     let timer = 0;
 
     // Where the thread stands while Claude writes: it does not chase the answer (public/follow.js).
-    const follow = root.FlaudeFollow.create(scroller, q('.thread'), { room: q('.room'), pill: q('.tail'), busy: () => Boolean(summary) && summary.mode !== 'idle' });
+    // Thinking: at work, and his sentence is still the last thing in the thread, so nothing is below to go to.
+    const thinking = () => order.length > 0 && items[order[order.length - 1]].kind === 'user';
+    const follow = root.FlaudeFollow.create(scroller, q('.thread'), { room: q('.room'), pill: q('.tail'), busy: () => Boolean(summary) && summary.mode !== 'idle', thinking });
     const lastUserId = () => { const users = order.filter((key) => items[key].kind === 'user'); return users.length ? users[users.length - 1] : ''; };
 
     /**
@@ -147,7 +150,7 @@
     /** The empty line says what Enter would do when that is not the usual thing. */
     function drawPlaceholder() {
       const lost = lostSentence();
-      const words = work.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : '說點什麼');
+      const words = work.placeholder() || picks.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : summary && summary.hint ? `${summary.hint}　　Tab 帶入` : '說點什麼');
       if (input.placeholder !== words) input.placeholder = words;
     }
 
@@ -166,7 +169,7 @@
       q('.st').textContent = [failed, relaying, summary.queued ? `排隊 ${summary.queued}` : '', summary.tasks ? `背景 ${summary.tasks}` : ''].filter(Boolean).join(' · ');
       const mode = A.modeOf(summary.permMode);
       q('.pm').textContent = summary.chat ? '' : mode.name;
-      q('.pm').title = `權限：${mode.name}（${mode.says}）。Shift+Tab 換下一種`;
+      q('.pm').dataset.tipText = `權限：${mode.name}，${mode.says}。Shift+Tab 換下一種。`;
       q('.pm').className = `pm${mode.id === 'auto' ? '' : ' on'}`;
       q('.mdl').textContent = summary.chat || !summary.model ? '' : summary.model.replace(/^claude-/, '');
       el.classList.toggle('held', Boolean(summary.outside));
@@ -203,7 +206,7 @@
     function drawHello() {
       const empty = order.length === 0;
       q('.hello').hidden = !empty;
-      const html = empty ? helloHtml(summary, setup, welcome) : '';
+      const html = empty ? helloHtml(summary, setup, welcome, hasModels) : '';
       if (q('.hello').dataset.html !== html) { q('.hello').innerHTML = html; q('.hello').dataset.html = html; }
     }
 
@@ -247,9 +250,11 @@
 
     // Only the live button can be pressed; a name not among this machine's projects reads as the plain 帶去做事.
     function drawOffer() {
+      picks.draw();
       const live = offerNow();
       const thread = q('.thread');
       root.FlaudeOffer.markOffers(thread, live ? live.id : '', null);
+      root.FlaudeOffer.markReports(thread);
       if (live && live.name) offers.names().then((known) => root.FlaudeOffer.markOffers(thread, live.id, known), () => {});
     }
 
@@ -271,7 +276,7 @@
       drawFolds();
       drawOffer();
       drawPulse();
-      if (item.kind === 'ask' || item.kind === 'user') drawPlaceholder();
+      if (['ask', 'user', 'act'].includes(item.kind)) drawPlaceholder();
       if (order.length === 1) drawHello();
     }
 
@@ -431,6 +436,8 @@
       // /memory has no menu in this mode: it opens the sheet of what this tile's Claude carries instead.
       if (/^\/memory\s*$/.test(typed.trim())) { input.value = ''; fit(); drawLine(); onCarries(id); return; }
       if (root.FlaudeBang.sendsAsCommand(typed, summary) && !sending) { sendCommand(typed); return; }
+      // Enter on an empty line under an offer to keep a change as an action accepts it (public/actcard.js).
+      if (!typed.trim() && !carrying && !sending && pics.length === 0 && !quote && acts.acceptOffer()) return;
       if (!typed.trim() && !carrying && !sending && pics.length === 0 && lostSentence()) { sayAgain(lostSentence()); return; }
       if ((!typed.trim() && !carrying) || sending) return;
       const { text, used } = outgoing(typed);
@@ -454,10 +461,12 @@
       setCarry(null);
       fit();
       try {
-        await post('/api/send', body);
+        // A plain sentence that is a kept action with nothing left to ask is done by Flaude itself, with no turn.
+        const done = !heldQuote && !heldCarry && used.length === 0 && await acts.beforeSend(typed, () => { sending = false; });
+        if (!done) await post('/api/send', body);
         heldPics.forEach((pic) => URL.revokeObjectURL(pic.url));
         onNotice('');
-        onDid('say');
+        if (!done) onDid('say');
       } catch (err) {
         onNotice(err.message);
         // Put back what was typed, unless something new has been typed meanwhile.
@@ -466,8 +475,18 @@
       sending = false;
     }
 
+    /** Tab on an empty line takes what claude guessed comes next; it stands there to be changed, Enter sends it. */
+    function takeHint(event) {
+      const plain = event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing;
+      if (!plain || input.value || !summary || !summary.hint || lostSentence() || work.placeholder() || picks.placeholder()) return false;
+      insertAtCaret(summary.hint);
+      drawLine();
+      return true;
+    }
+
     function onKey(event) {
-      if (work.onKey(event)) { event.preventDefault(); return; }
+      if (takeHint(event)) { event.preventDefault(); return; }
+      if (work.onKey(event) || picks.onKey(event) || acts.onKey(event)) { event.preventDefault(); return; }
       // ↑ ↓ bring back what was typed (public/recall.js); the menus above had the arrows first.
       if (recall.onKey(event)) { event.preventDefault(); return; }
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -491,6 +510,8 @@
     function onClick(event) {
       if (work.onClick(event)) return;
       if (answers.onClick(event)) return;
+      const reportButton = event.target.closest('.offer.rep.live');
+      if (reportButton) { offers.report(reportButton.dataset.say); return; }
       if (event.target.closest('.offer.live.new')) { offers.fresh(id); return; }
       if (event.target.closest('.offer.live')) { offers.carry(id); return; }
       if (event.target.closest('.ub')) { post('/api/read', { id }).catch((err) => onNotice(err.message)); input.focus(); }
@@ -518,6 +539,8 @@
     input.addEventListener('keydown', onKey);
     const work = root.FlaudeTileWork.create(doc, { box: q('.box .col'), input, id, get, post, onNotice, fit, plain: () => pics.length === 0 && !quote,
       summary: () => summary, items: () => order.map((key) => items[key]), redraw: (ask) => drawItem(ask.id) });
+    const picks = root.FlaudePicks.create({ el, bar: q('.trybar'), input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
+    const acts = root.FlaudeActCard.create({ el, input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
     input.addEventListener('input', () => { fit(); drawLine(); setPics(pics.filter((pic) => input.value.includes(mark(pic.n)))); work.onInput(); recall.onInput(); draftPics = null; });
     input.addEventListener('paste', onPaste);
     input.addEventListener('focus', () => onFocus(id));
@@ -528,11 +551,13 @@
 
     return {
       el, id, setSummary, setItems, onItem, onDelta, setQuote, setCarry, carrying: () => carrying, escape, setRect,
-      setSetup: (status) => { setup = status; drawHello(); },
+      setSetup: (status, models = hasModels) => { setup = status; hasModels = models; drawHello(); },
       setWelcome: (next) => { welcome = next; drawHello(); },
       setPlace: (place) => { q('.pl').textContent = place; },
       setFocused: (on) => el.classList.toggle('focused', on),
       toggleProcess: () => folds.toggleAll(),
+      /** Alt+Shift+J: what this conversation has not done yet, to tick. */
+      pickLeft: () => picks.list(),
       /** Alt+End: to the latest, following it. */
       latest: () => follow.toEnd(),
       /** The newest answer and its blocks as they are to be used (edited, if they were), for 送去. */

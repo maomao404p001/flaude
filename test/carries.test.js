@@ -5,9 +5,10 @@ const os = require('os');
 const path = require('path');
 const { carriesOf, estimate, memoryDirOf } = require('../lib/carries');
 const { interpretRow: fromRow } = require('../lib/rows');
+const { tempDir } = require('./fixtures/tmp');
 
 function tree(files) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-carries-'));
+  const root = tempDir('flaude-carries-');
   Object.entries(files).forEach(([rel, text]) => {
     const file = path.join(root, rel);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -79,7 +80,7 @@ test('carries: a tile remembers what its latest turn started with, also across a
   const { createStore } = require('../lib/store');
   const { createOthers } = require('../lib/others');
   const procs = [];
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-carries-ws-'));
+  const dir = tempDir('flaude-carries-ws-');
   const ws = createWorkspace({ store: createStore(dir), emit: () => {}, others: createOthers({ emit: () => {} }),
     spawnClaude: (opts) => { const proc = { opts, send() {}, interrupt() {}, close() {} }; procs.push(proc); return proc; }, relayAt: 250000,
     homeDir: 'C:\\home', chatDir: 'C:\\data\\chat', saveBaton: () => 'b.md', sessions: { list: async () => [], load: async () => null }, keepImage: () => 'i', saveDelayMs: 0 });

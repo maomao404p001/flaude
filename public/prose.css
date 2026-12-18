@@ -5,28 +5,53 @@
  * hang in a gutter on the left, so the words themselves line up down the page.
  */
 /*
- * The measure: how far running words go before they turn. 124 columns of the face (about 72 Chinese
- * letters at the usual size): as wide as a roomy terminal, and still a line the eye can find the start
- * of again. Paragraphs, list items, headings and what the person said stop there; a table, code, a
- * diff, a tool's output and a rule may run to the tile's edge.
+ * The measure: how far the column goes before its lines turn. 84 columns of the face (about 48 Chinese
+ * letters at the usual size), so the eye finds the start of the next line. Paragraphs, list items, headings,
+ * what the person said, the tool lines and the working line all end there; a table, code, a diff, a tool's
+ * output and a rule may run to the tile's edge. It is registered as a length, so it is worked out once at
+ * the tile's own letter size: small lines end where the words do, not at 84 of their own smaller letters.
  */
-.tile, .side, #peek { --measure: 124ch; }
+@property --measure { syntax: "<length>"; inherits: true; initial-value: 756px; }
+.tile, .side, #peek { --measure: 84ch; }
 .thread { padding-left: 1.7em; }
 .thread .blk, .thread .msg.error, .thread .msg.askrow { max-width: var(--measure); }
 .thread .b-table, .thread .b-math { max-width: none; }
+.thread .tool > summary, .thread .agent, .thread .trun, .thread .tfail, .thread .foldline, .thread .msg.act { max-width: var(--measure); }
 /* Code is as wide as the measure, and wider only when its own lines are. */
 .thread .b-code { width: fit-content; min-width: min(100%, var(--measure)); max-width: 100%; }
 .msg { position: relative; margin: 0 0 .2em; transition: opacity .8s; }
 .msg.old { opacity: .78; }
 
 /* What the person said: a block of its own at the right, in a little of the tile's colour. */
-.msg.user { width: fit-content; max-width: min(78%, 60ch); margin: 2.2em 0 .9em auto; padding: .45em .95em; border-radius: 14px 14px 3px 14px; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--bg)); font-weight: 500; line-height: 1.7; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.user { width: fit-content; max-width: min(78%, 60ch); margin: 2.2em max(0px, 100% - var(--measure)) .9em auto; padding: .45em .95em; border-radius: 14px 14px 3px 14px; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--bg)); font-weight: 500; line-height: 1.7; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .thread > .msg.user:first-child, #peek > .msg.user:first-child { margin-top: .6em; }
 .msg.user .quoted { display: block; margin-bottom: .35em; padding-left: 10px; border-left: 1px solid var(--faint); font-weight: 400; font-size: calc(13px * var(--z)); color: var(--dim); max-height: 4.9em; overflow: hidden; }
 .msg.user.queued, .msg.user.unsent { color: var(--dim); }
 .msg.user.queued::after { content: "排隊中"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--faint); }
 .msg.user.unsent::after { content: "沒送出"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--red); }
+/* Said from a paired phone (lib/remote.js): a faint word over the sentence, so the desk knows it was not typed here. */
+.msg.user.phone::before { content: "從手機"; display: block; margin-bottom: .15em; font-size: calc(11px * var(--z)); font-weight: 400; color: var(--faint); }
 .msg.user.cut::after { content: "這一輪被重新啟動打斷了"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--yellow); }
+/* A sentence Flaude did itself as a kept action, with no turn (public/actcard.js): the sentence as it was said, then what was done. */
+.msg.act { margin: 2.2em 0 1.4em; }
+.msg.act .ac-said { width: fit-content; max-width: min(78%, 60ch); margin: 0 0 .7em auto; padding: .45em .95em; border-radius: 14px 14px 3px 14px; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--bg)); font-weight: 500; line-height: 1.7; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.act .ac-did { display: flex; gap: .6em; align-items: baseline; }
+.msg.act .ac-did .tn { flex: none; color: var(--tc, var(--accent)); font-weight: 600; }
+.msg.act .ac-did .ts { min-width: 0; overflow-wrap: anywhere; }
+.msg.act .ac-blanks, .msg.act .ac-files { margin: .2em 0 0; padding: 0 0 0 2.6em; list-style: none; font-size: calc(13px * var(--z)); line-height: 1.7; overflow-wrap: anywhere; }
+.msg.act .ac-files { color: var(--mid); font-family: var(--mono, inherit); }
+.msg.act .ac-foot { display: flex; flex-wrap: wrap; gap: .3em .9em; align-items: baseline; margin-top: .5em; padding-left: 2.6em; font-size: calc(13px * var(--z)); }
+.msg.act.keepit { margin: 1.2em 0; }
+.msg.act.keepit .ac-foot { margin-top: 0; padding-left: 0; color: var(--mid); }
+.msg.act .dim { color: var(--dim); }
+.msg.act .ac-zero { color: var(--tc, var(--accent)); font-weight: 600; }
+.msg.act .ac-gone { color: var(--mid); }
+.msg.act.undone .ac-did, .msg.act.undone .ac-files, .msg.act.undone .ac-blanks { color: var(--dim); text-decoration: line-through; }
+.msg.act.undone .ac-did .tn { color: var(--dim); }
+.msg.act .ac-key { padding: .1em .6em; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--mid); font: inherit; cursor: pointer; }
+.msg.act .ac-key b { color: var(--fg); font-weight: 600; }
+.msg.act .ac-pick { display: block; width: 100%; margin: .15em 0; text-align: left; overflow-wrap: anywhere; }
+.msg.act .ac-key:hover { border-color: var(--tc, var(--accent)); color: var(--fg); }
 .msg.user .shots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: .6em; }
 .msg.user .shots img { display: block; max-width: 180px; max-height: 120px; border: 1px solid var(--line); }
 
@@ -96,7 +121,7 @@
 .tool .tn { flex: none; color: var(--mid); }
 .tool .ts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool.bad .tn { color: var(--red); }
-.tool pre { margin: 4px 0 10px; max-height: 280px; font-size: calc(12px * var(--z)); }
+.tool pre { margin: 4px 0 10px; max-height: 280px; font-size: calc(11.5px * var(--z)); }
 .msg.toolrow + .msg.text { margin-top: .8em; }
 .msg.text + .msg.toolrow { margin-top: .4em; }
 
@@ -207,14 +232,44 @@ th { font-weight: 500; color: var(--dim); white-space: nowrap; }
 .tool .ts.fl { border-bottom: 0; }
 .tool .ts.fl:hover { color: var(--fg); text-decoration: underline; text-underline-offset: 3px; }
 
-/* What a command printed, under its line: short output, and the end of what a failed one said. */
-.msg.toolrow > pre.to { margin: 0 0 8px; padding: 6px 10px; max-height: 280px; overflow: auto; font-size: calc(12px * var(--z)); line-height: 1.5; color: var(--mid); white-space: pre-wrap; overflow-wrap: anywhere; border: 0; border-left: 1px solid var(--faint); background: none; }
-.msg.toolrow > pre.to.bad { border-left-color: var(--red); color: var(--fg); }
+/* What a tool printed, under its line (pre.to) or whole inside its fold (pre.tr): a sheet of its own, a step off the
+   page and a little cooler, worked out from the theme's colours. Never a coloured left edge. */
+.msg.toolrow > pre.to, .tool > pre.tr { --out: color-mix(in srgb, var(--fg) 5%, var(--bg));
+  margin: 3px 0 10px; padding: 7px 11px; max-height: 280px; overflow: auto; font-size: calc(11.5px * var(--z)); line-height: 1.5; color: var(--mid);
+  background: color-mix(in srgb, #4b7bd0 5%, var(--out)); border: 1px solid color-mix(in srgb, #4b7bd0 8%, var(--line)); border-radius: 5px; }
+.msg.toolrow > pre.to { white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.toolrow > pre.to.bad, .tool > pre.tr.bad { color: var(--red); }
 .msg.toolrow > pre.to .more { color: var(--dim); }
+/* JSON in it (public/outjson.js): keys in the page's own ink, words green, numbers yellow. Failed output stays red. */
+.j-key { color: var(--fg); font-weight: 600; }
+.j-str { color: color-mix(in srgb, var(--green) 80%, var(--fg)); }
+.j-num { color: color-mix(in srgb, var(--yellow) 75%, var(--fg)); }
+.j-p { color: var(--dim); }
+pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
+/* A terminal's colours as the theme has them (public/ansi.js): it has no blue or cyan, so the accent stands for both. */
+.a-fg { color: var(--fg); }
+.a-gray { color: var(--dim); }
+.a-red { color: var(--red); }
+.a-green { color: color-mix(in srgb, var(--green) 85%, var(--fg)); }
+.a-yellow { color: color-mix(in srgb, var(--yellow) 80%, var(--fg)); }
+.a-blue, .a-cyan { color: var(--accent); }
+.a-magenta { color: var(--ask); }
+.a-on-fg { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.a-on-red { background: color-mix(in srgb, var(--red) 20%, transparent); }
+.a-on-green { background: color-mix(in srgb, var(--green) 20%, transparent); }
+.a-on-yellow { background: color-mix(in srgb, var(--yellow) 22%, transparent); }
+.a-on-blue, .a-on-cyan { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.a-on-magenta { background: color-mix(in srgb, var(--ask) 20%, transparent); }
+.a-bold { font-weight: 700; }
+.a-dim { opacity: .75; }
+.a-italic { font-style: italic; }
+.a-under { text-decoration: underline; }
+.a-strike { text-decoration: line-through; }
 
 /* A sub-agent under the tool line that started it: one quiet indented line, its last steps behind a click. */
 .agent { margin: 0 0 4px 1.2em; padding-left: .8em; border-left: 1px solid var(--faint); color: var(--dim); font-size: calc(12px * var(--z)); line-height: 1.7; }
-.agent summary { display: flex; gap: .8em; align-items: baseline; cursor: pointer; list-style: none; min-width: 0; }
+.agent summary, .agent.cmd { display: flex; gap: .8em; align-items: baseline; cursor: pointer; list-style: none; min-width: 0; }
+.agent.cmd { cursor: default; }
 .agent summary::-webkit-details-marker { display: none; }
 .agent summary:hover { color: var(--mid); }
 .agent .an { flex: none; color: var(--mid); }
@@ -229,6 +284,7 @@ th { font-weight: 500; color: var(--dim); white-space: nowrap; }
 .agent .steps .tn { flex: none; color: var(--mid); }
 .agent .steps .ts { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent .none { margin: 2px 0 6px; }
+.agent.cmd .at { margin-left: 0; }
 
 /* 帶去做事 under a chat's answer (public/offer.js): the live one is the accent; spent ones are quiet text. */
 .offerp { margin: .6em 0 0; }
@@ -328,3 +384,25 @@ th { font-weight: 500; color: var(--dim); white-space: nowrap; }
 .foldline .fbad { color: var(--red); }
 .foldline .ft, .foldline .fo { color: var(--faint); }
 .foldline.open::before { opacity: .25; }
+
+/* 還沒做的，挑幾件去做 (public/picks.js): the button under an answer, and the list to tick. */
+.trybar { margin: .2em 0 1.2em; font-size: calc(12.5px * var(--z)); }
+.trybar .ac-key { padding: .2em .8em; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--mid); font: inherit; cursor: pointer; }
+.trybar .ac-key b { margin-left: .5em; color: var(--dim); font-weight: 400; }
+.trybar .ac-key:hover { border-color: var(--tc, var(--accent)); color: var(--fg); }
+.pks { margin: 0; padding: 0; list-style: none; }
+.pik { display: flex; gap: .7em; align-items: baseline; width: 100%; padding: .35em .6em; border: 0; border-radius: 6px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.pik:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.pik:disabled { cursor: default; color: var(--dim); }
+.pik > b { flex: none; color: var(--dim); font-weight: 400; }
+.pik .pikb { flex: none; color: var(--dim); white-space: pre; }
+.pik .pikb::before { content: "[ ]"; }
+.pik[aria-pressed="true"] .pikb { color: var(--green); }
+.pik[aria-pressed="true"] .pikb::before { content: "[x]"; }
+.pik[aria-pressed="true"] { color: var(--fg); }
+.pik .pikt { min-width: 0; }
+.pik .piks { display: inline-flex; gap: .5em; align-items: center; margin-left: .9em; color: var(--mid); font-size: calc(12px * var(--z)); }
+.pik .piks.work { color: var(--tc, var(--accent)); }
+.pik .piks.work .tlive i { animation: tool-sweep 1.3s var(--ease-out) infinite; }
+.pik .piks.ready { color: var(--green); }
+.pik .pikd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--dim); font-size: calc(12px * var(--z)); line-height: 1.6; }

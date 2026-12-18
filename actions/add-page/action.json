@@ -1,0 +1,10 @@
+{
+  "name": "add-page",
+  "says": "加一頁新的頁面，並把它放進每一頁的導覽列",
+  "params": [
+    { "name": "slug", "kind": "text", "hint": "檔名，不含 .html，例如 pricing" },
+    { "name": "title", "kind": "text", "hint": "頁面的標題，也是導覽列上的字" }
+  ],
+  "where": "純靜態網站：最上層有 index.html，裡面有 <nav>",
+  "made": "2026-12-15T00:00:00.000Z"
+}

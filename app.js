@@ -21,7 +21,7 @@ const { FRAME_HEADERS } = require('./lib/htmldoc');
 const { createProjects } = require('./lib/projects');
 const { createManager } = require('./lib/manager');
 const { projectNamed, writeChatPrompt } = require('./lib/chatprompt');
-const { spawnClaude, checkClaude, isUuid } = require('./lib/claude');
+const { spawnClaude, checkClaude, learnFlags, isUuid } = require('./lib/claude');
 const { createScout } = require('./lib/chat');
 const { detectModels } = require('./lib/models');
 const { RELAY_AT } = require('./lib/baggage');
@@ -34,10 +34,16 @@ const { createLookRoutes } = require('./lib/lookroutes');
 const { createWorkRoutes } = require('./lib/workroutes');
 const { createFiles } = require('./lib/files');
 const { createToday } = require('./lib/today');
+const { createTries } = require('./lib/tries');
+const { createTryRoutes } = require('./lib/tryroutes');
 const { createDayRoutes } = require('./lib/dayroutes');
 const { createDoor } = require('./lib/door');
 const { readToken, FILE: DOOR_TOKEN } = require('./lib/doortoken');
-const { SECRETS } = require('./lib/outbound');
+const { SECRETS, createOutbound } = require('./lib/outbound');
+const { createMonkey } = require('./lib/monkey');
+const { createOwnSites } = require('./lib/ownsites');
+const { createSiteTool } = require('./lib/sitetool');
+const { TAKE_MAX } = require('./public/sitetile.js');
 const { checkBlockEdit, saveAnswerFile, MSG_ID } = require('./lib/answerkeep');
 const { version } = require('./package.json');
 const Favicon = require('./public/favicon.js');
@@ -45,13 +51,21 @@ const { createWorklog } = require('./lib/worklog');
 const { createInstalledRoutes } = require('./lib/installedroutes');
 const { carriesOf } = require('./lib/carries');
 const { createFileRoutes } = require('./lib/fileroutes');
-const { commonParent, makeProjectFolder } = require('./lib/newproject');
+const { commonParent, firstParent, makeProjectFolder } = require('./lib/newproject');
 const { createGate } = require('./lib/filedoc');
 const { FILE_ID } = require('./lib/tidy');
 const { createTimeRoutes } = require('./lib/timeroutes');
 const { createBackground, NO_BACKGROUND } = require('./lib/background');
 const { ico } = require('./lib/ico');
 const { appFiles } = require('./lib/appmanifest');
+const { markSeen } = require('./lib/startup');
+const { aboutOf } = require('./lib/about');
+const { createLimitsKeep } = require('./lib/limits');
+const { createPhone } = require('./lib/phone');
+const { createReportRoutes } = require('./lib/reportroutes');
+const { createActionRoutes } = require('./lib/actionroutes');
+const { sourceOf } = require('./lib/update');
+const { createUpdateRoutes, PAGE_ID } = require('./lib/updateroutes');
 const { sendJson, serveStatic, PAGE_FILES, readJson, isLocalRequest, checkSend, checkCwd, checkTarget, checkName, checkLayout, checkSpace, checkMode, checkSizes, checkCarry, isConvId } = require('./lib/http');
 
 const HEARTBEAT_MS = 25000;
@@ -83,11 +97,13 @@ const WALL_BODY = 15 * 1024 * 1024;
 const TOOL_BODY = 600 * 1024;
 const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
-const BIG = { '/api/send': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/api/html/report': REPORT_BODY };
+const BIG = { '/api/send': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
-  missing: '這台電腦還沒裝 Claude Code',
-  login: 'Claude Code 還沒登入',
+  missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
+  login: 'Claude Code 還沒登入：在終端機執行 claude auth login',
 };
+// Where to report a problem and the line that starts Flaude again, from package.json (lib/about.js).
+const ABOUT = aboutOf();
 
 /**
  * @param {object} opts
@@ -102,6 +118,8 @@ const SETUP_HELP = {
  * @param {{walled:boolean, roots:string[]}} [opts.fileWall] where a test copy may read and write files (lib/fileroutes.js)
  * @param {{walled:boolean, roots:string[], parent?:string}} [opts.newProjects] where 開新的 may make a project folder, and a parent instead of the derived one
  * @param {number} [opts.fleetMs] how often the sessions running outside Flaude are looked at
+ * @param {string} [opts.claudeJson] Claude Code's ~/.claude.json, where it keeps the limits it last fetched; none, none read
+ * @param {object} [opts.update] updating itself (lib/updater.js): {root, url, supervised, restart, times}; none, never
  * @returns {{handler:(req, res)=>void, close:()=>void, ready:Promise<void>}}
  */
 function create(opts) {
@@ -112,6 +130,8 @@ function create(opts) {
   const chatDir = path.join(opts.dataDir, 'chat');
   fs.mkdirSync(chatDir, { recursive: true });
   const check = opts.checkClaude || checkClaude;
+  // Which newer flags the installed claude knows; a test's stand-in is not asked.
+  if (!opts.spawnClaude && !opts.checkClaude) learnFlags();
   // The pictures of a sentence not answered yet are held in the data folder until it is (lib/images.js).
   const shelf = createShelf({ dir: path.join(opts.dataDir, 'images') });
   const look = createLookRoutes({ builtinDir: opts.themesDir || path.join(__dirname, 'themes'), dataDir: opts.dataDir });
@@ -123,19 +143,31 @@ function create(opts) {
 
   // The day's board hears what the page hears: a turn that ends is an answer to a line, and time at work.
   let today = null;
+  let tried = null;
   let door = null;
   let files = null;
+  let actions = null;
+  let siteTool = null;
+  let phone = null;
   function emit(type, data) {
+    // A turn that begins in a work tile: the action system notes the project's state (lib/actiontool.js).
+    if (actions) actions.onEvent(type, data);
+    // A userscript Flaude gave LocalMonkey changed on disk: LocalMonkey gets it, then its site tile reloads.
+    if (type === 'file' && siteTool) siteTool.changed(data.path).catch(() => {});
     // The files open in tiles are watched while they are open (lib/fileroutes.js).
     if (type === 'workspace' && files) files.sync(Object.values(data.files || {}).map((one) => one.path));
     const frame = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
     clients.forEach((res) => res.write(frame));
     if (today && type !== 'day') today.onEvent(type, data);
+    if (tried) tried.onEvent(type, data);
     // Other programs hear of it through the door, in the door's own few events.
     if (door) door.onEvent(type, data);
+    if (phone) phone.onEvent(type, data);
   }
 
-  const others = createOthers({ emit, timeoutMs: opts.askTimeoutMs, resting: store.loadRest(), onRest: store.saveRest });
+  // A model out of quota is saved, and the bar hears until when (public/limitbar.js).
+  const others = createOthers({ emit, timeoutMs: opts.askTimeoutMs, resting: store.loadRest(),
+    onRest: (resting) => { store.saveRest(resting); emit('rests', Object.fromEntries(Object.entries(resting).map(([name, rest]) => [name, rest.until]))); } });
   const optional = (key) => (opts[key] ? { [key]: opts[key] } : {});
   // A test or development copy (lib/copy.js) sees no session outside Flaude: none listed, read or ended.
   const walled = opts.walled === true;
@@ -155,6 +187,14 @@ function create(opts) {
   const headless = opts.headless || createHeadless({ program: findBrowser(), profileDir: path.join(opts.dataDir, 'browser') });
   const lookTool = createLookTool({ headless, shots, ownPort: opts.port, convOf: htmlTool.convOf,
     attach: (conv, tool, fields) => workspace.attachHtml(conv, tool, fields) });
+  // The Site tool (lib/sitetool.js): a userscript for a site he visits, given to his LocalMonkey and looked at.
+  const ownSites = createOwnSites(opts.dataDir);
+  const monkey = createMonkey({ dataDir: opts.dataDir, outbound: opts.monkeyOutbound || createOutbound(opts.dataDir) });
+  siteTool = createSiteTool({ monkey, ownSites,
+    scriptsRoot: () => newParent(), look: (call) => lookTool.call(call), openSite: (conv, file, site) => workspace.openSite(conv, file, site),
+    attach: (conv, tool, fields) => workspace.attachHtml(conv, tool, fields), convOf: htmlTool.convOf, emit, ownPort: opts.port });
+  // The page may frame one origin besides its own: a configured LocalMonkey's proxy (never its admin), for site tiles.
+  const frameSrc = () => monkey.frameOrigin();
   const toolDir = path.join(opts.dataDir, 'mcp');
   // Tool files of processes from before a restart: their keys are gone with the server that made them.
   try { fs.rmSync(toolDir, { recursive: true, force: true }); } catch { /* nothing there */ }
@@ -167,21 +207,28 @@ function create(opts) {
     if (!opts.port || !how.conv) return { how, done: () => {} };
     const key = htmlTool.issue(how.conv);
     const file = path.join(toolDir, `${crypto.randomBytes(12).toString('hex')}.json`);
+    // The actions (Actions, Act, Keep) are for work in a project: a chat changes nothing, so it is not given them.
     const server = { type: 'stdio', command: process.execPath, args: [HTMLMCP],
-      env: { FLAUDE_TOOL_URL: `http://127.0.0.1:${opts.port}/tool/html`, FLAUDE_LOOK_URL: `http://127.0.0.1:${opts.port}/tool/look`, FLAUDE_TOOL_KEY: key } };
+      env: { FLAUDE_TOOL_URL: `http://127.0.0.1:${opts.port}/tool/html`, FLAUDE_LOOK_URL: `http://127.0.0.1:${opts.port}/tool/look`,
+        FLAUDE_SITE_URL: `http://127.0.0.1:${opts.port}/tool/site`, FLAUDE_TOOL_KEY: key,
+        ...(how.lean ? {} : { FLAUDE_ACT_URL: `http://127.0.0.1:${opts.port}/tool/act` }) } };
     fs.mkdirSync(toolDir, { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ mcpServers: { flaude: server } }), { mode: 0o600 });
     const done = () => { htmlTool.release(key); try { fs.rmSync(file, { force: true }); } catch { /* already gone */ } };
     return { how: { ...how, mcpConfig: file, onExit: (...args) => { done(); how.onExit(...args); } }, done };
   }
 
+  // Copies of a project to try something in (lib/tries.js); a claude in one gets that copy's rules.
+  const tries = createTries({ dataDir: opts.dataDir });
+
   function startWith(how) {
     const tooled = withTools(how.lean && chatPrompt ? { ...how, promptFile: chatPrompt } : how);
-    try { return startClaude(tooled.how); } catch (err) { tooled.done(); throw err; }
+    try { return startClaude({ ...tooled.how, settings: tries.settingsFor(how.cwd) }); } catch (err) { tooled.done(); throw err; }
   }
 
   const workspace = createWorkspace({
     spawnClaude: startWith,
+    beforeRound: (id) => (actions ? actions.ready(id) : undefined),
     // 存檔: an answer written into <data>/docs (lib/answerkeep.js).
     keepAnswer: (doc) => saveAnswerFile(opts.dataDir, doc),
     dropRenders: (ids) => { renders.drop(ids); shots.drop(ids); },
@@ -191,6 +238,8 @@ function create(opts) {
     sessions: walled ? walledSessions(realSessions, (sessionId) => owns(sessionId)) : realSessions,
     running,
     takeover: walled ? NO_TAKEOVER : opts.takeover || createTakeover({ running }),
+    // The subscription's limits, kept across restarts; Claude Code's own file is read by the main copy only.
+    limitsKeep: createLimitsKeep({ dataDir: opts.dataDir, claudeJson: opts.claudeJson || '' }),
     saveBaton: store.saveBaton,
     relayAt: opts.relayAt === undefined ? RELAY_AT : opts.relayAt,
     homeDir,
@@ -207,7 +256,12 @@ function create(opts) {
   });
   owns = (sessionId) => workspace.ownsSession(sessionId);
   // The chat folder is Flaude's own, not somewhere to work.
-  const projects = opts.projects || createProjects({ exclude: [chatDir], home: homeDir, nearby: true });
+  const projects = opts.projects || createProjects({ exclude: [chatDir, tries.dir], home: homeDir, nearby: true });
+  // The action system (lib/actionroutes.js): a kept change run again on a project Flaude knows, and its ledger.
+  actions = createActionRoutes({ dataDir: opts.dataDir, convOf: htmlTool.convOf, attach: (conv, tool, fields) => workspace.attachHtml(conv, tool, fields),
+    folderOf: (id) => workspace.workFolder(id), folders: () => workspace.summaries().filter((one) => !one.chat && one.cwd).map((one) => one.cwd), projects,
+    replay: { newProject: async (name) => makeProjectFolder({ parent: await newParent(), name, gate: newGate, makeParent: true }), openTile: (cwd) => workspace.newTile({ cwd }), closeTile: (id) => workspace.close(id), allows: (file) => newGate.allows(file) },
+    thread: workspace.thread, ...(opts.actionStarters ? { starters: opts.actionStarters } : {}), ...(opts.actionRunner ? { runner: opts.actionRunner } : {}) });
   const namePrompt = () => writeChatPrompt(opts.dataDir, projects).then((file) => { chatPrompt = file; });
   // A moment after start, not during it: the list reads every project's transcripts.
   const firstNaming = setTimeout(namePrompt, 2000);
@@ -240,6 +294,7 @@ function create(opts) {
     owns: (sessionId) => workspace.ownsSession(sessionId),
     ...optional('now'), onChange: () => { if (today) emit('day', today.bar()); } }) : null);
   today = createToday({ store, workspace, others, emit, ...optional('now'), timeOf: (date) => (worklog ? worklog.spans(date) : null) });
+  tried = createTryRoutes({ workspace, today, tries, setupError });
   const time = createTimeRoutes({ worklog, counts: () => today.bar() });
   const day = createDayRoutes({ today, setupError, checkFolder: (cwd) => checkCwd({ cwd }) });
   door = createDoor({ onBody: (res, body) => asked.set(res, idIn(body)), token: readToken(opts.dataDir), version, started: Date.now(), workspace, today, day, projects, setupError, checkFolder: (cwd) => checkCwd({ cwd }) });
@@ -259,7 +314,7 @@ function create(opts) {
 
   // The page is what its files held when this server started (lib/page.js); a tab with another stamp loads itself again.
   const page = loadPage(publicDir, PAGE_FILES);
-  const snapshot = () => ({ ...workspace.snapshot(), day: today.bar(), stamp: page.stamp });
+  const snapshot = () => ({ ...workspace.snapshot(), day: today.bar(), stamp: page.stamp, about: ABOUT, update: updates.view(), paired: phone.count() });
 
   // What is installed on this desk (lib/installed.js): its status is asked only while a page is open.
   const installed = createInstalledRoutes({ dataDir: opts.dataDir, emit, pagesOpen: () => clients.length > 0 });
@@ -268,11 +323,14 @@ function create(opts) {
   const fileWall = opts.fileWall || { walled: false, roots: [] };
   const newWall = opts.newProjects || { walled: false, roots: [] };
   const newGate = createGate({ walled: newWall.walled === true, roots: newWall.roots || [] });
+  // A phone paired with this desk (lib/phone.js); its own port only when <data>/remote.json turned it on (server.js read it).
+  phone = createPhone({ dataDir: opts.dataDir, config: opts.remote, emit, projects: () => projects.list(), dispatch, knock: opts.knock,
+    page: (res, pathname) => serveStatic(res, page, pathname), bodyCap: (pathname) => BIG[pathname] });
   // Flaude's own secret files never go to the page, whatever the wall says.
-  const hidden = [path.join(opts.dataDir, SECRETS), path.join(opts.dataDir, DOOR_TOKEN)];
+  const hidden = [path.join(opts.dataDir, SECRETS), path.join(opts.dataDir, DOOR_TOKEN), ...phone.secretFiles];
   // The file manager (Alt+X): every project on the list, not just the latest few; a test copy sees only its own area.
   const manager = opts.manager || createManager({ walled: fileWall.walled === true, roots: fileWall.roots || [], dataDir: opts.dataDir,
-    projects: opts.projects || createProjects({ dir: opts.transcriptsDir || undefined, exclude: [chatDir], home: homeDir, nearby: true, limit: 1000,
+    projects: opts.projects || createProjects({ dir: opts.transcriptsDir || undefined, exclude: [chatDir, tries.dir], home: homeDir, nearby: true, limit: 1000,
       scratchOk: fileWall.walled === true && Boolean(opts.transcriptsDir) }) });
   files = createFileRoutes({ walled: fileWall.walled === true, roots: fileWall.roots || [], hidden, emit, openTile: (file) => workspace.openFile(file) });
   files.sync(Object.values(workspace.snapshot().files || {}).map((one) => one.path));
@@ -296,11 +354,18 @@ function create(opts) {
   let restingUntil = 0;
   const resting = () => Date.now() < restingUntil;
   const busy = () => ({ ...countBusy(workspace.summaries()), resting: resting(), pages: countPages(stamps.map((one) => one.stamp), page.stamp) });
+  // Flaude updating itself (lib/updater.js): only when server.js says this copy may, and only when nobody would notice.
+  const updates = createUpdateRoutes({ update: opts.update || null, dataDir: opts.dataDir, emit, busy });
+  // 回報問題 (lib/report.js): the draft only; the person sends it from GitHub's own page.
+  const reports = createReportRoutes({ root: __dirname, dataDir: opts.dataDir, chatDir, url: sourceOf({}, require('./package.json')), start: startClaude,
+    setup: () => setup, projects: () => projects.list(), issues: ABOUT.issues, ...optional('reportAsk'), ...optional('reportVersion') });
   function rest(res, body) {
-    if (body.off === true) { restingUntil = 0; return sendJson(res, 200, { ok: true }); }
+    if (body.off === true) { restingUntil = 0; emit('resting', { on: false }); return sendJson(res, 200, { ok: true }); }
     const now = busy();
     if (now.convs.length > 0) return sendJson(res, 409, { ok: false, ...now });
     restingUntil = Date.now() + HOLD_MS;
+    // The open pages hear it before the stop comes, so being cut off is no surprise to them.
+    emit('resting', { on: true });
     return sendJson(res, 200, { ok: true });
   }
 
@@ -312,14 +377,18 @@ function create(opts) {
   }, opts.fleetMs || FLEET_MS);
   fleet.unref();
 
-  function openEvents(req, res, said) {
+  function openEvents(req, res, said, pageId) {
     stamps = stamps.concat({ res, stamp: STAMP.test(said || '') ? said : '' });
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
+    // A page that lost this Flaude to a restart tries again this soon (a browser's own wait is some three seconds).
+    res.write(`retry: 500\nevent: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
     clients = clients.concat(res);
+    // A page has found this Flaude: later starts no longer open the browser (lib/startup.js).
+    markSeen(opts.dataDir);
     req.on('close', () => {
       clients = clients.filter((other) => other !== res);
       stamps = stamps.filter((one) => one.res !== res);
+      if (PAGE_ID.test(pageId || '')) updates.pageGone(pageId);
       // With no page left, nobody is looking: answers that come in from now on are unread.
       workspace.setWatched(clients.length > 0);
     });
@@ -337,7 +406,8 @@ function create(opts) {
     if (bad) return sendJson(res, 400, { error: bad.error });
     const status = setup === 'ok' ? 'ok' : await refreshSetup();
     if (status !== 'ok') return sendJson(res, 409, { error: SETUP_HELP[status] || 'Claude Code 還沒準備好' });
-    const sent = await workspace.send(target.value, { ...checked.value, images: images.value });
+    // fromPhone: set by the phone's port only (lib/remote.js); the desk shows the sentence came from the phone.
+    const sent = await workspace.send(target.value, { ...checked.value, images: images.value, ...(body.fromPhone === true ? { phone: true } : {}) });
     // 409: it is alive in a terminal, and one conversation is never run in two places.
     return sent.error ? sendJson(res, sent.nothing || /終端機/.test(sent.error) ? 409 : 404, { error: sent.error }) : sendJson(res, 202, { id: sent.id, conv: sent.conv });
   }
@@ -405,8 +475,11 @@ function create(opts) {
     return made.error ? sendJson(res, 409, { error: made.error }) : sendJson(res, 200, { id: made.id });
   }
 
-  /** Where 開新的 makes a project: given (a test copy's), or where most of his projects are. */
-  const newParent = async () => newWall.parent || commonParent(await projects.list().catch(() => []));
+  /**
+   * Where 開新的 makes a project: given (a test copy's), or where most of his projects are; on a machine with
+   * no project yet, a usual projects folder under home (lib/newproject.js), so a first project can be made.
+   */
+  const newParent = async () => newWall.parent || commonParent(await projects.list().catch(() => [])) || firstParent(homeDir);
 
   /**
    * 開新的: an empty folder under the name he typed, then the hand-off there. Only on his own Enter (the typed
@@ -415,17 +488,30 @@ function create(opts) {
   async function carryToNew(res, body) {
     if (body.typed !== true) return sendJson(res, 403, { error: '要自己按 Enter 才會建資料夾' });
     if (!checkTarget({ id: body.id }).ok) return sendJson(res, 400, { error: '對話代號不對' });
-    const made = makeProjectFolder({ parent: await newParent(), name: body.create, gate: newGate });
+    const made = makeProjectFolder({ parent: await newParent(), name: body.create, gate: newGate, makeParent: true });
     if (made.exists) return sendJson(res, 409, { error: made.error, exists: true, path: made.path });
     if (!made.ok) return sendJson(res, made.bad ? 400 : 409, { error: made.error, bad: made.bad === true });
     return carry(res, { id: body.id, cwd: made.path });
   }
 
   function newTile(res, body) {
+    if (body.create !== undefined) return newFolderTile(res, body);
     if (body.cwd === undefined) return sendJson(res, 200, { id: workspace.newTile({ work: body.work === true }) });
     const checked = checkCwd(body);
     if (!checked.ok) return sendJson(res, 400, { error: checked.error });
     return sendJson(res, 200, { id: workspace.newTile({ cwd: checked.value }) });
+  }
+
+  /**
+   * Alt+Shift+Enter's 開新專案: an empty folder under the name he typed, and a work tile in it. Only on his own
+   * Enter, as 開新的 from a chat; an existing folder is not touched but offered instead.
+   */
+  async function newFolderTile(res, body) {
+    if (body.typed !== true) return sendJson(res, 403, { error: '要自己按 Enter 才會建資料夾' });
+    const made = makeProjectFolder({ parent: await newParent(), name: body.create, gate: newGate, makeParent: true });
+    if (made.exists) return sendJson(res, 409, { error: made.error, exists: true, path: made.path });
+    if (!made.ok) return sendJson(res, made.bad ? 400 : 409, { error: made.error, bad: made.bad === true });
+    return sendJson(res, 200, { id: workspace.newTile({ cwd: made.path }) });
   }
 
   /** The routes that take one conversation (or session) and do one thing with it. */
@@ -482,6 +568,15 @@ function create(opts) {
   }
 
   /** 存檔: only on a person's key press or click (typed, as the `!` line). */
+  /** What a site's page handed over (public/sitetile.js), saved into <data>/docs on his key: as text, with where it came from. */
+  function keepTaken(res, body) {
+    if (body.typed !== true) return sendJson(res, 403, { error: '要自己按才會存' });
+    let host = '';
+    try { host = new URL(String(body.url)).host; } catch { host = ''; }
+    if (!host || typeof body.text !== 'string' || !body.text.trim() || body.text.length > TAKE_MAX) return sendJson(res, 400, { error: '內容不對或太大' });
+    return sendJson(res, 200, { path: saveAnswerFile(opts.dataDir, { text: body.text, question: `${host} 交過來的`, project: host, at: new Date() }) });
+  }
+
   function saveAnswer(res, body) {
     if (body.typed !== true) return sendJson(res, 403, { error: '要自己按才會存' });
     if (!isConvId(body.id) || typeof body.msg !== 'string' || !MSG_ID.test(body.msg)) return sendJson(res, 400, { error: '要存哪一則不對' });
@@ -503,12 +598,26 @@ function create(opts) {
     return workspace.moveTile(target.value, n.value) ? sendJson(res, 200, { ok: true }) : sendJson(res, 404, { error: '這場對話沒有開著' });
   }
 
-  async function post(req, res, pathname) {
+  /** A POST from the desk's own page: the phone's mark is never taken from it. */
+  async function postLocal(req, res, pathname) {
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) return sendJson(res, 415, { error: '只收 JSON' });
-    const body = await readJson(req, BIG[pathname]);
+    const { fromPhone, ...body } = await readJson(req, BIG[pathname]);
+    return post(res, pathname, body);
+  }
+
+  async function post(res, pathname, body) {
     if (pathname === '/api/rest') return rest(res, body);
+    const paired = phone.handle('POST', pathname, body);
+    if (paired) return sendJson(res, paired.status, paired.json);
+    const reported = reports.post(pathname, body);
+    if (reported) { const made = await reported; return sendJson(res, made.status, made.json); }
+    const updated = await updates.post(pathname, body);
+    if (updated) return sendJson(res, updated.status, updated.json);
+    const acted = actions.post(pathname, body);
+    if (acted) { const made = await acted; return sendJson(res, made.status, made.json); }
     if (pathname === '/tool/html') return toolCall(res, body);
     if (pathname === '/tool/look') return lookCall(res, body);
+    if (pathname === '/tool/site') return siteCall(res, body);
     if (pathname === '/api/html/report') return htmlReport(res, body);
     asked.set(res, idIn(body));
     if (look.post(res, pathname, body)) return undefined;
@@ -519,6 +628,8 @@ function create(opts) {
     if (worked) return worked;
     const dayed = await day.handle('POST', pathname, body);
     if (dayed) return sendJson(res, dayed.status, dayed.json);
+    const tries = await tried.post(pathname, body);
+    if (tries) return sendJson(res, tries.status, tries.json);
     if (pathname === '/api/send') return send(res, body);
     const fitted = installed.post((status, json) => sendJson(res, status, json), pathname, body);
     if (fitted) return fitted;
@@ -547,6 +658,7 @@ function create(opts) {
     if (pathname === '/api/sizes') return sizes(res, body);
     if (pathname === '/api/blockedit') return blockEdit(res, body);
     if (pathname === '/api/saveanswer') return saveAnswer(res, body);
+    if (pathname === '/api/site/keep') return keepTaken(res, body);
     if (pathname === '/api/space/name') return spaceName(res, body);
     if (pathname === '/api/handoff') return carry(res, body);
     return sendJson(res, 404, { error: '沒有這個功能' });
@@ -585,6 +697,12 @@ function create(opts) {
     return done.status === 403 ? sendJson(res, 403, { error: 'unknown key' }) : sendJson(res, 200, done.result);
   }
 
+  /** A call of the Site tool: answered when LocalMonkey has the script and Look has seen the site with it. */
+  async function siteCall(res, body) {
+    const done = await siteTool.call({ key: body.key, toolUseId: body.toolUseId, args: body.args });
+    return done.status === 403 ? sendJson(res, 403, { error: 'unknown key' }) : sendJson(res, 200, done.result);
+  }
+
   /** A screenshot Look took, shown under its tool line: PNG or JPEG by its first bytes, and nothing else. */
   function lookShot(res, id) {
     const bytes = shots.read(id, { binary: true });
@@ -616,6 +734,7 @@ function create(opts) {
     if (pathname === '/api/state') { sendJson(res, 200, snapshot()); return Promise.resolve(); }
     if (pathname === '/api/busy') { sendJson(res, 200, busy()); return Promise.resolve(); }
     if (pathname === '/api/typed') { sendJson(res, 200, typed.handle('GET', pathname, {}).json); return Promise.resolve(); }
+    if (pathname === '/api/devices') { sendJson(res, 200, phone.handle('GET', pathname, {}).json); return Promise.resolve(); }
     if (pathname === '/api/list') return workspace.list().then((list) => sendJson(res, 200, list));
     // The 背景 panel: the conversations that are doing something or kept going, and the rest of the machine.
     if (pathname === '/api/background') {
@@ -625,7 +744,9 @@ function create(opts) {
     }
     if (pathname === '/api/peek') return peek(res, searchParams.get('id') || '');
     if (pathname === '/api/carries') return carries(res, searchParams.get('id') || '');
-    if (pathname === '/api/newproject') return newParent().then((parent) => sendJson(res, 200, { parent, sep: path.sep }));
+    if (pathname === '/api/newproject') return newParent().then((parent) => sendJson(res, 200, { parent, sep: path.sep, home: homeDir }));
+    // A folder typed in the picker: whether it is there, before Enter goes anywhere with it.
+    if (pathname === '/api/isfolder') { const checked = checkCwd({ cwd: searchParams.get('path') || '' }); sendJson(res, 200, checked.ok ? { ok: true } : { ok: false, error: checked.error }); return Promise.resolve(); }
     if (pathname === '/api/projects') return projects.list().then((found) => sendJson(res, 200, { projects: found }));
     // first: the rows he is looking at, measured next (lib/manager.js caps how many).
     if (pathname === '/api/manager') return manager.list({ first: searchParams.getAll('first').filter((one) => one.length < 1024) }).then((found) => sendJson(res, 200, found));
@@ -636,27 +757,33 @@ function create(opts) {
       return Promise.resolve();
     }
     if (look.get(res, url)) return Promise.resolve();
+    const acted = actions.get(pathname, searchParams);
+    if (acted) return acted.then((made) => sendJson(res, made.status, made.json));
     const fitted = installed.get((status, json) => sendJson(res, status, json), pathname);
     if (fitted) return fitted;
     const worked = work.get(res, url);
     if (worked) return worked;
     if (pathname === '/api/day') return day.handle('GET', pathname, searchParams).then((made) => sendJson(res, made.status, made.json));
     if (pathname.startsWith('/api/time')) return time.handle(pathname, searchParams).then((made) => sendJson(res, made.status, made.json));
-    if (!serveStatic(res, page, pathname)) sendJson(res, 404, { error: '沒有這一頁' });
+    if (!serveStatic(res, page, pathname, frameSrc())) sendJson(res, 404, { error: '沒有這一頁' });
     return Promise.resolve();
   }
 
   function handler(req, res) {
     if (!isLocalRequest(req)) { sendJson(res, 403, { error: '只收本機的請求' }); return; }
-    const url = new URL(req.url, 'http://127.0.0.1');
+    dispatch(req, res, new URL(req.url, 'http://127.0.0.1'));
+  }
+
+  /** @param {{body?:object}} [phone] a phone's request (lib/remote.js), a POST's body already read and let through; never the door */
+  function dispatch(req, res, url, phone) {
     const fail = (err) => { if (!res.headersSent) sendJson(res, 400, { error: err.message }); };
     if (req.method === 'POST' && BEGINS_WORK.test(url.pathname)) noted(res, url.pathname);
     if (req.method === 'POST' && resting() && BEGINS_WORK.test(url.pathname)) { sendJson(res, 503, { error: 'Flaude 正在重新啟動，這句話還沒送出，等它回來再送一次', restarting: true }); return; }
-    if (door.handle(req, res, url)) return;
-    if (req.method === 'GET' && url.pathname === '/events') { openEvents(req, res, url.searchParams.get('stamp')); return; }
+    if (!phone && door.handle(req, res, url)) return;
+    if (req.method === 'GET' && url.pathname === '/events') { openEvents(req, res, url.searchParams.get('stamp'), url.searchParams.get('page')); return; }
     if (req.method === 'GET' && files.get(req, res, url, (status, json) => sendJson(res, status, json))) return;
     if (req.method === 'GET') { get(res, url).catch(fail); return; }
-    if (req.method === 'POST') { post(req, res, url.pathname).catch(fail); return; }
+    if (req.method === 'POST') { (phone ? post(res, url.pathname, phone.body) : postLocal(req, res, url.pathname)).catch(fail); return; }
     sendJson(res, 404, { error: '沒有這一頁' });
   }
 
@@ -671,11 +798,13 @@ function create(opts) {
     installed.close();
     files.close();
     door.close();
+    updates.close();
+    actions.close();
     clients.forEach((res) => res.end());
     clients = [];
   }
 
-  return { handler, close, ready };
+  return { handler, close, ready, remote: phone.handler };
 }
 
 module.exports = { create };

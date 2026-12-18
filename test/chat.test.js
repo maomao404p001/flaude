@@ -6,6 +6,7 @@ const path = require('path');
 const { createConversation } = require('../lib/conversation');
 const { claudeArgs, BASE_ARGS } = require('../lib/claude');
 const { createScout, withContext, lookupHooks, LEAN_ARGS } = require('../lib/chat');
+const { tempDir } = require('./fixtures/tmp');
 
 const ID = '11111111-2222-3333-4444-555555555555';
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -134,7 +135,7 @@ test('without a chat folder there is no chat mode at all', () => {
 });
 
 test('the scout runs each hook with the sentence on stdin, joins what they print, and skips missing or slow ones', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-scout-'));
+  const dir = tempDir('flaude-scout-');
   const echo = path.join(dir, 'echo.cjs');
   const slow = path.join(dir, 'slow.cjs');
   const broken = path.join(dir, 'broken.cjs');
@@ -167,7 +168,7 @@ test('a reopened chat shows what was typed, not the lookup that was put in front
 });
 
 test('lookup hooks are the person\'s own: named in a setting or in a file in the data folder, none when neither is there', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-hooks-'));
+  const dir = tempDir('flaude-hooks-');
   assert.deepEqual(lookupHooks({ dataDir: dir }), []);
   assert.deepEqual(lookupHooks({ dataDir: dir, setting: ['a.js', ' b.cjs ', ''].join(path.delimiter) }), ['a.js', 'b.cjs']);
   fs.writeFileSync(path.join(dir, 'lookup-hooks.json'), JSON.stringify(['c.js', 7, 'a.js']));

@@ -11,8 +11,9 @@ const { createGate, readFileFor } = require('../lib/filedoc');
 const { serveStatic } = require('../lib/http');
 const { webUrl } = require('../lib/installed');
 const { createWebWin } = require('../public/webwin.js');
+const { tempDir } = require('./fixtures/tmp');
 
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-review-'));
+const dir = () => tempDir('flaude-review-');
 
 function receiver(handle) {
   return new Promise((resolve) => {

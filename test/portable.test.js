@@ -8,6 +8,7 @@ const { codexArgs, agyArgs, findCodex, lastError } = require('../lib/models');
 const { readAuthStatus } = require('../lib/claude');
 const { createOthers } = require('../lib/others');
 const { checkSessionId, checkCwd } = require('../lib/http');
+const { tempDir } = require('./fixtures/tmp');
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const user = (content, extra = {}) => ({ type: 'user', cwd: 'C:\\proj', message: { role: 'user', content }, ...extra });
@@ -90,7 +91,7 @@ test('sessions: a transcript becomes the items of the page, tool results attache
 });
 
 test('sessions: list reads the projects folder, newest first, and load returns one by id', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flaude-sess-'));
+  const dir = tempDir('flaude-sess-');
   const id1 = '11111111-1111-4111-8111-111111111111';
   const id2 = '22222222-2222-4222-8222-222222222222';
   fs.mkdirSync(path.join(dir, 'C--proj'));
