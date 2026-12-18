@@ -9,8 +9,8 @@
   const { createList } = root.FlaudeView;
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const BLOCK = 'p, pre, li, blockquote, table, h1, h2, h3, h4, .msg.user';
-  const LINE_PX = 24;
-  const LINE_PAD = 20;
+  const LINE_PX = 26;
+  const LINE_PAD = 28;
 
   /**
    * @param {Document} doc

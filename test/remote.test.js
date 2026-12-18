@@ -177,10 +177,24 @@ test('the route table: every route of the desk, tried from a paired phone; only 
     // What a phone must never reach, named, in case a route is ever added to the list by mistake.
     ['/api/manager', '/api/permission', '/api/takeover', '/api/file/save', '/api/file/open', '/api/installed', '/api/installed/add', '/api/update',
       '/api/report/draft', '/api/newproject', '/api/isfolder', '/api/handoff', '/api/start', '/api/fork', '/tool/html', '/tool/site', '/door/v1/say',
-      '/api/day', '/api/time', '/api/typed', '/api/rest', '/api/close', '/api/layout', '/api/saveanswer', '/api/site/keep', '/api/devices'].forEach((never) => {
+      '/api/day', '/api/time', '/api/typed', '/api/rest', '/api/layout', '/api/saveanswer', '/api/site/keep', '/api/devices'].forEach((never) => {
       assert.ok(!table.includes(`GET ${never}`) && !table.includes(`POST ${never}`), never);
     });
     if (process.env.FLAUDE_ROUTE_TABLE) fs.writeFileSync(process.env.FLAUDE_ROUTE_TABLE, `${table.join('\n')}\n`);
+  } finally { t.stop(); }
+});
+
+test('a paired phone closes a conversation as Alt+X does: it is kept among the closed ones; a file tile it cannot close', async () => {
+  const t = await paired(await boot());
+  try {
+    const conv = (await desk(t, 'POST', '/api/new', {})).json.id;
+    await desk(t, 'POST', '/api/send', { conv, text: '看一下測試', typed: true });
+    assert.equal((await phone(t, 'POST', '/api/close', { body: { id: conv } })).status, 200);
+    const row = (await phone(t, 'GET', '/api/list')).json.rows.find((one) => one.id === conv);
+    assert.ok(row, 'still there, among the closed ones');
+    assert.equal(row.open, false);
+    const refused = await phone(t, 'POST', '/api/close', { body: { id: 'f-0123456789ab' } });
+    assert.notEqual(refused.status, 200);
   } finally { t.stop(); }
 });
 

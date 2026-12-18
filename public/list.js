@@ -20,7 +20,7 @@
   const JUST_IN_MS = 4000;
   /** The list waits this long after the last key in the line before it is drawn again. */
   const TYPING_MS = 1500;
-  const KEEP = { order: 'flaude.listOrder', side: 'flaude.listSide', drafts: 'flaude.listDrafts' };
+  const KEEP = { side: 'flaude.listSide', drafts: 'flaude.listDrafts' };
   const kept = (key) => { try { return localStorage.getItem(key) || ''; } catch { return ''; } };
   const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* used now, not remembered */ } };
   const readDrafts = () => { try { const got = JSON.parse(kept(KEEP.drafts) || '{}'); return got && typeof got === 'object' ? got : {}; } catch { return {}; } };
@@ -51,7 +51,8 @@
     let peekFrame = 0;
     let peekShown = '';
     let timers = [];
-    let order = kept(KEEP.order) === 'busy' ? 'busy' : 'unread';
+    // One order for the desk and the phone (inbox.js): no switching it.
+    const order = 'busy';
     let side = ['left', 'right'].includes(kept(KEEP.side)) ? kept(KEEP.side) : '';
     let drafts = readDrafts();
     // The order the list was brought up with, held while it is up (inbox.js).
@@ -419,7 +420,6 @@
       if (name === 'fresh') { startDraft(null); return; }
       if (name === 'find') { find.focus(); return; }
       if (['left', 'right', 'middle'].includes(name)) { setSide(name === 'middle' ? '' : name); return; }
-      if (name === 'order') { order = order === 'busy' ? 'unread' : 'busy'; keep(KEEP.order, order); settled = arrange(all, order); draw(); return; }
       if (name === 'closed') { withClosed = !withClosed; draw(); return; }
       if (name === 'scroll-up' || name === 'scroll-down') { $('peek').scrollBy({ top: (name === 'scroll-up' ? -1 : 1) * $('peek').clientHeight * 0.6 }); return; }
       if (!row || row.kind === 'new') return;

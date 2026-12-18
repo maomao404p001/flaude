@@ -12,7 +12,8 @@
 })(typeof self !== 'undefined' ? self : this, function (Preview) {
   const { trayOf, atWork } = Preview;
   const TITLES = { unread: '沒讀的', busy: '在跑', read: '讀過的', closed: '已關閉' };
-  const NAMES = ['unread', 'busy', 'read', 'closed'];
+  // One order, on the desk and on the phone: at work on top, then the answers, then the rest.
+  const NAMES = ['busy', 'unread', 'read', 'closed'];
   /** No row moves until the keys have been still this long. */
   const HOLD_MS = 2500;
   /** Said and not taken up this long after: it likely never arrived. */
@@ -20,17 +21,17 @@
   /** A turn at least this long has been turned away from: its end is worth saying. */
   const WORTH_MS = 8000;
 
-  const traysIn = (first) => (first === 'busy' ? ['busy', 'unread', 'read', 'closed'] : NAMES);
+  const traysIn = () => NAMES;
 
-  /** Within a tray: answers in the order they came, the longest waiting first; the rest, the most recently touched first. */
+  /** Within a tray: the newest first (an answer by when it came, the rest by when they were last touched). */
   function within(tray, a, b) {
-    if (tray === 'unread') return (a.unreadAt || 0) - (b.unreadAt || 0);
+    if (tray === 'unread') return (b.unreadAt || b.at || 0) - (a.unreadAt || a.at || 0);
     return (b.at || 0) - (a.at || 0);
   }
 
   /**
    * The order as the list is brought up.
-   * @param {object[]} rows  @param {string} [first] 'busy' sets the ones at work above the answers
+   * @param {object[]} rows  @param {string} [first] no longer used: there is one order
    * @returns {{order:string[], tray:Object<string,string>}}
    */
   function arrange(rows, first) {
@@ -42,16 +43,17 @@
 
   /**
    * The order after the conversations changed: a row changes tray only by going to work or stopping,
-   * and then stands last in its new tray; one that is new stands last in its own; the rest keep their places.
+   * and then stands first in its new tray (it is the newest there); one that is new stands first in its own;
+   * the rest keep their places.
    * @returns the same object when nothing moved
    */
   function resettle(settled, rows) {
     const now = rows.map((row) => {
       const was = settled.tray[row.id];
-      if (!was) return { id: row.id, tray: trayOf(row), at: Infinity };
+      if (!was) return { id: row.id, tray: trayOf(row), at: -Infinity };
       // Out of the closed tray when something came of it, even if its going to work was never seen: it would be hidden with an answer waiting.
       const moved = (was === 'busy') !== atWork(row) || (was === 'closed' && trayOf(row) === 'unread');
-      return { id: row.id, tray: moved ? trayOf(row) : was, at: moved ? Infinity : settled.order.indexOf(row.id) };
+      return { id: row.id, tray: moved ? trayOf(row) : was, at: moved ? -Infinity : settled.order.indexOf(row.id) };
     });
     const same = now.length === settled.order.length && now.every((one) => settled.tray[one.id] === one.tray);
     if (same) return settled;

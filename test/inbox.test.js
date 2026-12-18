@@ -5,14 +5,13 @@ const { arrange, resettle, lay, sendState, sendLine, fleetStep, worthTelling, HO
 const conv = (id, patch = {}) => ({ id, kind: 'conv', name: id, open: true, alive: true, mode: 'idle', unreadAt: 0, at: 1, ...patch });
 const ids = (trays) => trays.map((tray) => `${tray.name}:${tray.rows.map((row) => row.id).join(',')}`);
 
-test('inbox order: unread longest-waiting first, then at work, then read most recently touched first, then closed', () => {
+test('inbox order: at work first, then unread, then read, then closed; the newest first in each', () => {
   const rows = [conv('r-old', { at: 5 }), conv('u-new', { unreadAt: 90 }), conv('gone', { open: false, alive: false, at: 50 }),
-    conv('busy', { mode: 'chat' }), conv('u-old', { unreadAt: 20 }), conv('r-new', { at: 70 })];
-  const settled = arrange(rows, 'unread');
-  assert.deepEqual(settled.order, ['u-old', 'u-new', 'busy', 'r-new', 'r-old', 'gone']);
-  assert.deepEqual(ids(lay(settled, rows, { first: 'unread', withClosed: true })), ['unread:u-old,u-new', 'busy:busy', 'read:r-new,r-old', 'closed:gone']);
-  assert.deepEqual(ids(lay(settled, rows, { first: 'busy', withClosed: true })).slice(0, 2), ['busy:busy', 'unread:u-old,u-new']);
-  assert.deepEqual(lay(settled, rows, { first: 'unread', withClosed: true }).map((tray) => tray.title), ['沒讀的', '在跑', '讀過的', '已關閉']);
+    conv('busy-old', { mode: 'chat', at: 3 }), conv('u-old', { unreadAt: 20 }), conv('r-new', { at: 70 }), conv('busy-new', { mode: 'chat', at: 60 })];
+  const settled = arrange(rows);
+  assert.deepEqual(settled.order, ['busy-new', 'busy-old', 'u-new', 'u-old', 'r-new', 'r-old', 'gone']);
+  assert.deepEqual(ids(lay(settled, rows, { withClosed: true })), ['busy:busy-new,busy-old', 'unread:u-new,u-old', 'read:r-new,r-old', 'closed:gone']);
+  assert.deepEqual(lay(settled, rows, { withClosed: true }).map((tray) => tray.title), ['在跑', '沒讀的', '讀過的', '已關閉']);
 });
 
 test('inbox order: the closed ones are left out until asked for, unless nothing else is there or something is being looked for', () => {
@@ -39,10 +38,10 @@ test('inbox order: only going to work, or stopping, moves a row; the others keep
   const settled = arrange(rows, 'unread');
   const working = [rows[0], rows[1], conv('b', { at: 3, mode: 'chat' })];
   const atWork = resettle(settled, working);
-  assert.deepEqual(ids(lay(atWork, working, { first: 'unread' })), ['unread:u', 'busy:b', 'read:a']);
+  assert.deepEqual(ids(lay(atWork, working, { first: 'unread' })), ['busy:b', 'unread:u', 'read:a']);
   const done = [rows[0], rows[1], conv('b', { at: 3, unreadAt: 77 })];
   const stopped = resettle(atWork, done);
-  assert.deepEqual(ids(lay(stopped, done, { first: 'unread' })), ['unread:u,b', 'read:a'], 'it stopped with an answer: after the one waiting longer');
+  assert.deepEqual(ids(lay(stopped, done, { first: 'unread' })), ['unread:b,u', 'read:a'], 'it stopped with an answer: the newest, so first');
 });
 
 test('inbox order: a conversation that appears while the list is up goes to the end of its tray; one that is gone leaves', () => {
@@ -50,7 +49,7 @@ test('inbox order: a conversation that appears while the list is up goes to the 
   const settled = arrange(rows, 'unread');
   const next = [conv('new', { at: 99 }), rows[1]];
   const after = resettle(settled, next);
-  assert.deepEqual(after.order, ['b', 'new']);
+  assert.deepEqual(after.order, ['new', 'b']);
   assert.equal(HOLD_MS, 2500);
 });
 
@@ -93,10 +92,10 @@ test('the list\'s second page of keys: H shows or puts away the closed ones and 
   const { prefixActionOf, PREFIX_HINT, PREFIX_EVERYDAY } = require('../public/keys.js');
   const key = (code, more = {}) => ({ code, ctrlKey: false, metaKey: false, altKey: false, ...more });
   assert.deepEqual(['KeyH', 'KeyR', 'KeyF', 'KeyX', 'KeyS', 'ArrowLeft', 'ArrowDown'].map((code) => prefixActionOf(key(code))),
-    ['closed', 'rename', 'fork', 'close', 'order', 'left', 'middle']);
+    ['closed', 'rename', 'fork', 'close', null, 'left', 'middle'], 'S no longer turns the order over: there is one order');
   assert.equal(prefixActionOf(key('KeyH', { ctrlKey: true })), null);
-  assert.match(PREFIX_HINT('unread', { withClosed: false, hidden: 3 }), /S 在跑的排上面　H 顯示已關閉的對話（3）/);
-  assert.match(PREFIX_HINT('busy', { withClosed: true, hidden: 0 }), /S 新回覆排上面　H 收起已關閉的對話　/);
+  assert.match(PREFIX_HINT('busy', { withClosed: false, hidden: 3 }), /X 關掉它　H 顯示已關閉的對話（3）/);
+  assert.match(PREFIX_HINT('busy', { withClosed: true, hidden: 0 }), /X 關掉它　H 收起已關閉的對話　/);
   assert.deepEqual(PREFIX_EVERYDAY, ['↑↓ 換對話', 'Alt+↑↓ 捲回覆', 'Alt+A 已讀', 'Shift+Tab 回剛剛那個', 'Alt+N 新對話', 'Alt+X 關掉', 'Enter 沒打字就打開']);
 });
 
