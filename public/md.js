@@ -12,6 +12,11 @@
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   const QUOTE_MAX = 1200;
   const FENCE = /^\s*(```|~~~)\s*([\w+-]*)/;
+  // A job for another project (lib/work-prompt.md, public/handcard.js): the opening line of its block, and the one folder name in it.
+  const HAND = /^\s*(`{3,}|~{3,})\s*交給[:：](.*)$/;
+  const HAND_NAME = /^(?!\.{1,2}$)[^\s\\/:*?"<>|`]+$/;
+  // Or its whole path, when several folders have that name.
+  const HAND_PATH = /^(?:[A-Za-z]:[\\/]|\/)(?:[^:*?"<>|`]*[\\/])?([^\\/:*?"<>|`]+)[\\/]?$/;
   const LI = /^ {0,3}([-*+]|\d+[.)])\s+/;
   const SUB_LI = /^\s*([-*+]|\d+[.)])\s+/;
   // $$…$$ and \[…\] are display math, \(…\) and $…$ are inline. A single dollar opens a formula only where a
@@ -40,6 +45,16 @@
     return at > 0 && at === rest.length - pair[1].length ? { close: pair[1], oneLine: true } : null;
   }
 
+  /** @returns {{name:string, path:string, ends:(line:string)=>boolean}|null} a card's opening line; it ends at as many marks alone, so it can hold code */
+  function handOpen(line) {
+    const found = HAND.exec(line);
+    if (!found) return null;
+    const name = found[2].trim().replace(/^`(.*)`$/, '$1');
+    const [mark] = found[1];
+    const whole = HAND_PATH.exec(name);
+    return { name: whole ? whole[1] : HAND_NAME.test(name) ? name : '', path: whole ? name : '', ends: (other) => { const text = other.trim(); return text.length >= found[1].length && text === mark.repeat(text.length); } };
+  }
+
   function kindOf(line) {
     if (FENCE.test(line)) return 'fence';
     if (!line.trim()) return 'blank';
@@ -56,7 +71,8 @@
   function spanOf(lines, from, kind) {
     const rest = lines.slice(from + 1);
     if (kind === 'fence') {
-      const close = rest.findIndex((l) => FENCE.test(l));
+      const hand = handOpen(lines[from]);
+      const close = rest.findIndex((l) => (hand ? hand.ends(l) : FENCE.test(l)));
       return close === -1 ? lines.length - from : close + 2;
     }
     if (kind === 'heading') return 1;
@@ -78,9 +94,11 @@
 
   function makeBlock(kind, chunk) {
     if (kind === 'fence') {
-      const closed = chunk.length > 1 && FENCE.test(chunk[chunk.length - 1]);
+      const hand = handOpen(chunk[0]);
+      const last = chunk[chunk.length - 1];
+      const closed = chunk.length > 1 && (hand ? hand.ends(last) : FENCE.test(last));
       const body = chunk.slice(1, closed ? -1 : undefined).join('\n');
-      return { type: 'code', lang: (FENCE.exec(chunk[0]) || [])[2] || '', raw: body };
+      return { type: 'code', lang: (FENCE.exec(chunk[0]) || [])[2] || '', raw: body, ...(hand ? { hand: hand.name, path: hand.path, closed } : {}) };
     }
     if (kind === 'math') {
       const raw = chunk.join('\n');
@@ -233,7 +251,17 @@
   const blockTools = (index) => `<span class="btl"><button class="cp" type="button" data-act="copy" data-i="${index}">複製</button>`
     + `<button class="cp" type="button" data-act="edit" data-i="${index}">編輯</button><button class="cp bs" type="button" data-act="send" data-i="${index}">送去</button></span>`;
 
+  /** A job for another project: where it goes, its words, and the button, once it is written to its end. */
+  function handHtml(block, index) {
+    const name = escapeHtml(block.hand);
+    const where = escapeHtml(block.path || '');
+    const go = block.closed && block.raw.trim()
+      ? `<div class="hf"><button type="button" class="hgo" data-i="${index}" data-name="${name}" data-path="${where}" disabled>${name ? `在 ${name} 開工` : '選專案開工'}</button></div>` : '';
+    return `<div class="hh">${name ? `交給 <b>${name}</b>${where ? ` <span class="hp">${where}</span>` : ''}` : '交給另一個專案'}</div><pre><code>${escapeHtml(block.raw)}</code></pre>${blockTools(index)}${go}`;
+  }
+
   function innerHtml(block, index, opts) {
+    if (block.hand !== undefined) return handHtml(block, index);
     if (block.type === 'code') return `<pre><code>${escapeHtml(block.raw)}</code></pre>${blockTools(index)}`;
     if (block.type === 'math') {
       return block.closed ? `<div class="math">${mathHtml(block.tex, true, block.raw)}</div>` : `<div class="math raw">${escapeHtml(block.raw)}</div>`;
@@ -246,7 +274,7 @@
   }
 
   function blockHtml(block, index, opts) {
-    return `<div class="blk b-${block.type}" data-i="${index}">${innerHtml(block, index, opts)}</div>`;
+    return `<div class="blk b-${block.type}${block.hand !== undefined ? ' b-hand' : ''}" data-i="${index}">${innerHtml(block, index, opts)}</div>`;
   }
 
   /**

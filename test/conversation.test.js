@@ -284,6 +284,78 @@ test('an idle claude process is closed and the next sentence resumes the session
   assert.equal(t.claude.procs[1].opts.resume, t.claude.procs[0].opts.sessionId);
 });
 
+test('/model with a name: the waiting process goes, the next sentence resumes the same session on that model, and the one after keeps it', () => {
+  const t = setup();
+  t.conv.submit({ text: '一' });
+  t.claude.reply(t.claude.procs[0], 'a', 5000);
+  t.conv.submit({ text: '/model opus' });
+  assert.equal(t.claude.procs[0].closed, true, 'the process on the old model is let go at once');
+  assert.match(t.items().pop().text, /opus/);
+  assert.equal(t.claude.procs.length, 1, 'nothing is started until something is said');
+  t.conv.submit({ text: '二' });
+  assert.deepEqual([t.claude.procs[1].opts.resume, t.claude.procs[1].opts.model], [t.claude.procs[0].opts.sessionId, 'opus']);
+  t.claude.reply(t.claude.procs[1], 'b', 5000);
+  t.claude.procs[1].close();
+  t.conv.rest();
+  t.conv.submit({ text: '三' });
+  assert.equal(t.claude.procs[t.claude.procs.length - 1].opts.model, undefined, 'the session keeps it: named once');
+});
+
+test('a round that ends on the limit of the tile\'s model is said again at once on opus, in the same session, before what was queued', () => {
+  const t = setup();
+  t.conv.submit({ text: '一' });
+  const first = t.claude.procs[0];
+  first.opts.onRow({ type: 'system', subtype: 'init', session_id: 'x', model: 'claude-fable-5-2' });
+  t.conv.submit({ text: '二' });
+  first.opts.onRow({ type: 'result', is_error: true, result: "You've hit your Fable limit · resets Dec 22, 7pm (Asia/Taipei). Switch to another model" });
+  assert.equal(first.closed, true);
+  const next = t.claude.procs[1];
+  assert.deepEqual([next.opts.model, next.opts.resume, next.sent], ['opus', first.opts.sessionId, ['一']]);
+  assert.match(t.items().find((it) => it.kind === 'line').text, /改用 opus/);
+  assert.equal(t.items().filter((it) => it.kind === 'error').length, 0, 'no red error: it went on');
+  // On opus too: the error stands, and nothing goes round again.
+  next.opts.onRow({ type: 'system', subtype: 'init', session_id: 'x', model: 'claude-opus-5-5' });
+  next.opts.onRow({ type: 'result', is_error: true, result: "You've hit your Opus limit · resets 3am" });
+  assert.equal(t.claude.procs.length, 2);
+  assert.equal(t.items().filter((it) => it.kind === 'error').length, 1);
+});
+
+test('out of the limit after a tool ran: the model is switched for the next sentence, but this one is not said again', () => {
+  const t = setup();
+  t.conv.submit({ text: '下單' });
+  const first = t.claude.procs[0];
+  first.opts.onRow({ type: 'system', subtype: 'init', session_id: 'x', model: 'claude-fable-5-2' });
+  first.opts.onRow({ type: 'assistant', message: { id: 'm1', content: [{ type: 'tool_use', id: 'tu1', name: 'Bash', input: { command: 'curl -X POST /order' } }] } });
+  first.opts.onRow({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'tu1', content: 'ok' }] } });
+  first.opts.onRow({ type: 'result', is_error: true, result: "You've hit your Fable limit · resets Dec 22, 7pm (Asia/Taipei)." });
+  assert.equal(t.claude.procs.length, 1, 'nothing was said again');
+  assert.match(t.items().pop().text, /改用 opus.*沒有重送/);
+  t.conv.submit({ text: '繼續' });
+  assert.deepEqual([t.claude.procs[1].opts.model, t.claude.procs[1].sent], ['opus', ['繼續']]);
+});
+
+test('a model asked for and not used yet is kept on disk', () => {
+  const t = setup();
+  t.conv.submit({ text: '/model haiku' });
+  assert.equal(t.saved[t.saved.length - 1].nextModel, 'haiku');
+  // And the real store keeps it through a restart.
+  const dir = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'flaude-next-'));
+  try {
+    const store = require('../lib/store').createStore(dir);
+    store.save({ ...t.saved[t.saved.length - 1], chat: true });
+    assert.equal(store.load().nextModel, 'haiku');
+  } finally { require('fs').rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('/model with a name while a round is going changes nothing and says to wait', () => {
+  const t = setup();
+  t.conv.submit({ text: '一' });
+  t.conv.submit({ text: '/model sonnet' });
+  assert.equal(t.claude.procs[0].closed, false);
+  assert.match(t.items().pop().text, /做完再打一次/);
+  assert.deepEqual(t.claude.procs[0].sent, ['一'], 'it does not go to claude');
+});
+
 test('codex / agy only see talk from the current folder or conversation era', () => {
   const t = setup();
   t.conv.submit({ text: '專案 A 的祕密' });

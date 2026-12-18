@@ -5,6 +5,7 @@
  *   node dev/demo.js            → http://127.0.0.1:4498, three tiles, two more conversations in the list
  *   node dev/demo.js 4498 300   → same, with a 300-message conversation to check it stays quick
  *   node dev/demo.js 4498 0 missing|login|empty|solo → first-run sentences, a new Flaude, a machine with no other model
+ *   node dev/demo.js 4498 0 hand → one work tile whose answer holds 交給 cards: a project known here, one not
  *   node dev/demo.js 4498 0 output → one tile of what tools print: colours, JSON whole and cut off, failures
  */
 const crypto = require('crypto');
@@ -125,6 +126,8 @@ function outputItems() {
   const orders = JSON.stringify({ ok: true, total: 128, next: null, orders: Array.from({ length: 14 }, (_, i) => ({ id: 9007199254740990 + i, name: i % 2 ? '高山烏龍 150g' : '<b>東方美人</b>', paid: i % 3 === 0, tags: ['tea', 'gift'], price: 480.5 + i })) });
   return withIds([
     user('看一下訂單 API 和測試'),
+    tool('Bash', 'npx playwright install webkit', 'chromium-1208\nwinldd-1007\n59:    return \`<fieldset class="q ask" id="q-${n}" data-q="${n}"><legend class="n"><span class="offscreen">第 </span>${n}</legend></fieldset>\`;\nWebKit 27.2 (playwright webkit v2405) downloaded to C:\\Users\\jeffb\\AppData\\Local\\ms-playwright\\webkit-2405\nShell cwd was reset to C:\\Users\\jeffb\\Desktop\\code\\allbox\nsee /c/Users/jeffb/Desktop/code/allbox/src/client/exam-sheet.js'),
+    tool('Bash', 'git log --oneline -6', 'd39e197 feat: a tile out of its model\'s own limit goes on with opus\n6f35667 feat: /model with a name switches the tile\'s model\n1dcd265 feat: the chosen line of the day is read whole\n8ce750f feat: a job for another project is written as a card\n22f560c feat: what was taken goes online from its tile\n2bc84e5 feat: a result is taken from its own tile'),
     tool('Bash', 'npm run lint', `${ESC}[32m✓${ESC}[39m 41 files ${ESC}[2m(1.2s)${ESC}[22m\n${ESC}[33mwarning${ESC}[39m unused variable ${ESC}[36msrc/cart.js${ESC}[39m:12\n${ESC}[7m${ESC}[32m PASS ${ESC}[0m done in [45ms]`),
     tool('Bash', 'cat build.log', '[32m✓[39m build [INFO] cache [5m] ready\n[1;35mvite[0m v7.1 [90mdist/index.js[39m'),
     tool('Bash', 'curl -s localhost:3000/api/health', 'HTTP 200 {"ok":true,"version":"2.4.1","db":{"up":true,"ms":3.2},"queues":["mail","push"],"error":null} in 12 ms'),
@@ -226,11 +229,33 @@ function cached(handler, seconds = 60) {
 
 要我先在 reels-site 上試，量一天再決定要不要全部套用嗎？`;
 
+const HAND_REPLY = `**圖檔的事這邊不碰了，我寫好一段交給 reports。**
+
+\`\`\`\`交給：reports
+圖檔存在外面的圖床（C:\\code\\webshop\\src\\lib\\images.ts）。抽查一篇文章的 12 張圖，10 張變成「違反規約遭刪除」，這一行故意寫得很長，看它會不會自己換行而不是長出一條橫向的捲軸。
+
+先只讀不改，告訴我：
+1. 每天進多少張、佔多少空間。
+2. 舊圖有幾成被換掉：
+\`\`\`bash
+npm run sample -- --take 20
+\`\`\`
+不要換帳號或躲偵測。
+\`\`\`\`
+
+另一件不確定放哪裡：
+
+\`\`\`\`交給：notes
+寫一封信給圖床，請他們給時間搬走舊圖。不要寄出。
+\`\`\`\`
+
+回到 webshop，我建議先發文。`;
+
 const HOUR = 3600000;
 // Projects for the picker: real folders (a work tile needs one), under the demo's own data.
 const project = (name) => { const dir = path.join(dataDir, 'code', name); fs.mkdirSync(dir, { recursive: true }); return dir; };
-const PROJECTS = [['webshop', 0.4, 31], ['reports', 5, 12], ['members', 26, 86], ['notes', 72, 4], ['landing-page', 200, 9]]
-  .map(([name, hours, count]) => ({ cwd: project(name), name, at: Date.now() - hours * HOUR, count }));
+const PROJECTS = [['webshop', 0.4, 31], ['old/notes', 300, 2], ['reports', 5, 12], ['members', 26, 86], ['notes', 72, 4], ['landing-page', 200, 9]]
+  .map(([name, hours, count]) => ({ cwd: project(name), name: path.basename(name), at: Date.now() - hours * HOUR, count }));
 const quiet = ['missing', 'login', 'empty'].includes(flavour);
 const home = os.homedir();
 const withIds = (items, tag) => items.map((item, i) => ({ era: 0, ...item, id: `${tag}${i}` }));
@@ -262,8 +287,11 @@ if (!quiet) {
   const typeOnly = Object.fromEntries([seedConv('c-type', { name: '首頁要不要加快取', slot: 0, chat: true, turns: 3, baggage: 21000,
     items: withIds([user('首頁每次都查資料庫，要不要加快取？加在哪一層'), say(TYPE_REPLY)], 't') })]);
   const outputOnly = Object.fromEntries([seedConv('c-output', { name: '工具印出來的東西', slot: 0, chat: false, cwd: project('webshop'), turns: 1, baggage: 21000, items: outputItems() })]);
+  const handOnly = Object.fromEntries([seedConv('c-hand', { name: '圖片怎麼不見了', slot: 2, chat: false, cwd: project('webshop'), turns: 1, baggage: 21000,
+    items: [{ ...user('文章裡的圖怎麼不見了'), id: 'i1-1', era: 0 }, { ...say(HAND_REPLY), id: 'i1-2', era: 0 }] })]);
   fs.writeFileSync(path.join(dataDir, 'workspace.json'), JSON.stringify(flavour === 'type'
     ? { tiles: ['c-type'], focus: 'c-type', full: false, workDir: home, convs: typeOnly }
+    : flavour === 'hand' ? { tiles: ['c-hand'], focus: 'c-hand', full: false, workDir: home, convs: handOnly }
     : flavour === 'output' ? { tiles: ['c-output'], focus: 'c-output', full: false, workDir: home, convs: outputOnly }
     : { tiles: ['c-web', 'c-sse', 'c-sql'], focus: 'c-web', full: false, workDir: home, convs }));
 }

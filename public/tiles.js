@@ -157,6 +157,20 @@
       return true;
     }
 
+    /** Where a question under file tile id goes: the conversation it was opened from, else the nearest one before it here. */
+    function askTarget(id) {
+      const isConv = (one) => Boolean(one) && Boolean(convs[one]) && !files[one];
+      return root.FlaudeFileText.askTargetOf({ id, from: (files[id] && files[id].from) || '', order, isConv });
+    }
+
+    async function askFor(id, asked) {
+      const target = askTarget(id);
+      if (!target) throw new Error(files[id] && files[id].from ? '開這個檔的那格對話已經關了：從要問的那格對話再打開這個檔一次' : '這裡沒有對話可以問：先開一格對話（Alt+Enter）');
+      await post('/api/send', { conv: target, text: asked.text, typed: true, ...(asked.quote ? { quote: asked.quote } : {}) });
+      const named = convs[target];
+      return (named && named.name) || '旁邊那格';
+    }
+
     function ensure(id) {
       if (tiles[id]) return;
       if (files[id] && files[id].site) {
@@ -166,7 +180,7 @@
         return;
       }
       if (files[id]) {
-        const opened = root.FlaudeFileTile.create(doc, id, { file: files[id].path, onNotice, onFocus: (which) => setFocus(which) });
+        const opened = root.FlaudeFileTile.create(doc, id, { file: files[id].path, onNotice, onFocus: (which) => setFocus(which), onAsk: (asked) => askFor(id, asked), askWhere: () => { const to = askTarget(id); return to ? { name: convs[to].name || '旁邊那格', chat: Boolean(convs[to].chat) } : null; } });
         tiles = { ...tiles, [id]: opened };
         holder.appendChild(opened.el);
         return;

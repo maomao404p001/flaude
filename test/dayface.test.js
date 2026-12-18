@@ -28,6 +28,24 @@ test('a row says what the line is, where it stands in its holder\'s own first pa
   assert.match(two, /class="ru">在看</, 'the conclusion is the one a reply would go to');
 });
 
+test('the chosen row reads its holder\'s whole answer, as written; the others keep to their first paragraph', () => {
+  const held = line({ state: 'waiting', reply: 'c-1', rows: [conv({ lead: '改好了。', whole: '改好了。\n\n- 改了 **三個** 檔\n- 測試 <全過>' })] });
+  const chosen = Face.rowHtml(held, 0, true);
+  assert.match(chosen, /class="ru whole"/);
+  assert.match(chosen, /class="lb">改了 <strong>三個<\/strong> 檔</);
+  assert.match(chosen, /&lt;全過&gt;/);
+  const other = Face.rowHtml(held, 0, false);
+  assert.match(other, /class="ru">改好了。</);
+  assert.doesNotMatch(other, /三個/);
+  assert.match(Face.rowHtml(line({ kind: 'decision', decision: '換', reply: 'c-1', rows: [conv({ whole: '選項一…' })] }), 0, true), /class="ru">決定：換</, 'a decision made stands as it was written');
+});
+
+test('a line begun from a pasted answer is named without the marks of markdown', () => {
+  assert.match(Face.rowHtml(line({ text: '# 台灣網路商業史' }), 0, false), /class="dt">台灣網路商業史</);
+  assert.match(Face.rowHtml(line({ text: '產生的**二階洞察**。用 `x1`' }), 0, false), /class="dt">產生的二階洞察。用 x1</);
+  assert.match(Face.rowHtml(line({ text: 'C# 筆記 2*3' }), 0, false), /class="dt">C# 筆記 2\*3</);
+});
+
 test('the sheet\'s rows end with the place to write a line; a day looked back on has none', () => {
   assert.match(Face.rowsHtml(view([]), 0), /今天要拿到什麼結果/);
   assert.match(Face.rowsHtml(view([line()]), 1), /class="row dl add on"/);

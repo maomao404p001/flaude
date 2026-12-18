@@ -76,3 +76,18 @@ test('filetiles: a site tile Claude opens goes beside its conversation, on its w
   assert.equal(ws.snapshot().spaces[1].tiles.length, 3);
   ws.shutdown();
 });
+
+test('filetiles: a file remembers the conversation it was opened from, where a question asked under it goes', () => {
+  const dir = tempDir('flaude-filetiles-');
+  const { ws } = workspace(dir);
+  const conv = ws.snapshot().tiles[0];
+  const { id } = ws.openFile('C:\\code\\a.md');
+  assert.equal(ws.snapshot().files[id].from, conv);
+  // Opened again with the file tile itself focused: it is still that conversation's.
+  assert.equal(ws.openFile('C:\\code\\a.md').id, id);
+  assert.equal(ws.snapshot().files[id].from, conv);
+  ws.shutdown();
+  const back = workspace(dir).ws;
+  assert.equal(back.snapshot().files[id].from, conv, 'kept across a restart');
+  back.shutdown();
+});

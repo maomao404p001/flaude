@@ -15,13 +15,17 @@
   const escape = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const sizeOf = (html) => ({ width: Number(html.width) > 0 ? Math.round(html.width) : 0, height: Number(html.height) > 0 ? Math.round(html.height) : 480 });
 
+  /** The top of a browser window, drawn: three dots, and the address or the page's name in its field. */
+  const chromeHtml = (label, close) => `<div class="bchrome"><span class="bdots"><i></i><i></i><i></i></span>`
+    + `<span class="burl">${escape(label || '')}</span>${close ? '<button type="button" class="hx" title="Esc">關掉</button>' : ''}</div>`;
+
   /** Under a Look's tool line: its screenshots, one per width, to click and see whole; the address; one quiet line. */
   function lookHtml(html) {
     const url = typeof html.url === 'string' && /^https?:\/\//.test(html.url) ? html.url : '';
     const shots = (Array.isArray(html.shots) ? html.shots : []).filter((shot) => shot && ID.test(String(shot.id)));
     const read = html.read ? html.read : null;
-    const imgs = shots.map((shot) => `<button type="button" class="lshot" data-shot="${shot.id}" title="${Math.round(Number(shot.width)) || ''} px 寬 · 點開看整張">`
-      + `<img src="/look/${shot.id}" alt="${Math.round(Number(shot.width)) || ''} px 寬的截圖" loading="lazy"></button>`).join('');
+    const imgs = shots.map((shot) => `<button type="button" class="lshot" data-shot="${shot.id}" data-url="${escape(url)}" title="${Math.round(Number(shot.width)) || ''} px 寬 · 點開看整張">`
+      + '<span class="bchrome mini"><span class="bdots"><i></i><i></i><i></i></span></span>' + `<img src="/look/${shot.id}" alt="${Math.round(Number(shot.width)) || ''} px 寬的截圖" loading="lazy"></button>`).join('');
     const link = url ? `<a href="${escape(url)}" target="_blank" rel="noopener noreferrer">${escape(url)}</a>` : '';
     const line = read ? escape(read.line) : '正在看…';
     return `<div class="hbox lbox">${imgs ? `<div class="lshots">${imgs}</div>` : ''}`
@@ -37,7 +41,7 @@
     const line = read ? escape(read.line) : '畫面跑起來後，這裡會寫 Claude 讀回什麼';
     const title = html.title ? `<b>${escape(html.title)}</b> · ` : '';
     // The size is set from script when the box is seen: the page's own rules drop style attributes.
-    return `<div class="hbox"><div class="hframe" data-render="${html.id}" data-w="${width}" data-h="${height}">`
+    return `<div class="hbox"><div class="hframe" data-render="${html.id}" data-w="${width}" data-h="${height}" data-title="${escape(html.title || '')}">`
       + '<span class="hwait">捲到這裡才跑</span></div>'
       + `<p class="hread${read && read.errors ? ' bad' : ''}">${title}${line}<button type="button" class="hz">放大</button></p></div>`;
   }
@@ -148,31 +152,31 @@
     // Larger, over the page, the same walls: never a tab of its own.
     let big = null;
     function closeBig() { if (big) { big.remove(); big = null; } }
-    function open(id) {
+    function open(id, title) {
       if (!ID.test(String(id))) return;
       closeBig();
       big = doc.createElement('div');
       big.className = 'hbig';
-      big.innerHTML = '<button type="button" class="hx" title="Esc">關掉</button>';
+      big.innerHTML = chromeHtml(title || 'Claude 畫的畫面', true);
       big.appendChild(frameFor(doc, id, 0, 0));
       doc.body.appendChild(big);
     }
-    // A screenshot whole, over the page, scrolled when taller than the screen.
-    function openShot(id) {
+    // A screenshot whole, over the page, scrolled when taller than the screen; its close button stays put.
+    function openShot(id, url) {
       if (!ID.test(String(id))) return;
       closeBig();
       big = doc.createElement('div');
       big.className = 'hbig lbig';
-      big.innerHTML = `<button type="button" class="hx" title="Esc">關掉</button><img src="/look/${id}" alt="截圖">`;
+      big.innerHTML = `${chromeHtml(url, true)}<div class="lscroll"><img src="/look/${id}" alt="截圖"></div>`;
       doc.body.appendChild(big);
     }
     doc.addEventListener('click', (event) => {
       if (event.target.closest('.hbig .hx')) { closeBig(); return; }
       const shot = event.target.closest('.lshot');
-      if (shot) { openShot(shot.dataset.shot); return; }
+      if (shot) { openShot(shot.dataset.shot, shot.dataset.url); return; }
       const zoom = event.target.closest('.hz');
       const box = zoom && zoom.closest('.hbox');
-      if (box) open(box.querySelector('.hframe').dataset.render);
+      if (box) { const frame = box.querySelector('.hframe'); open(frame.dataset.render, frame.dataset.title); }
     });
     doc.addEventListener('keydown', (event) => {
       if (big && event.key === 'Escape') { event.preventDefault(); event.stopImmediatePropagation(); closeBig(); }

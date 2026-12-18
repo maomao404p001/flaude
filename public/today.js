@@ -58,6 +58,9 @@
       $('day-cap').textContent = Face.capOf(view, who);
       $('day-check').innerHTML = Face.checkHtml(view.check, at === Face.CHECK_ROW);
       $('day-check').hidden = !view.check;
+      // The chosen row's answer is redrawn with the rest: it stays scrolled where it was read to.
+      const was = $('day-rows').querySelector('.on .whole');
+      const read = was ? { n: was.closest('.row').dataset.n, top: was.scrollTop } : null;
       $('day-rows').innerHTML = Face.rowsHtml(view, at, Object.keys(marks).filter((id) => now - marks[id] < MARK_MS));
       carryMarks(now);
       $('day-time').innerHTML = Face.timeHtml(view);
@@ -65,7 +68,10 @@
       say.placeholder = Face.placeholder(view, at, who);
       say.readOnly = !view.today;
       const on = $('day-rows').querySelector('.on');
-      if (on) on.scrollIntoView({ block: 'nearest' });
+      const whole = on && on.querySelector('.whole');
+      if (whole && read && read.n === on.dataset.n) whole.scrollTop = read.top;
+      // A chosen row taller than the sheet shows from its name down, not from its end.
+      if (on) on.scrollIntoView({ block: on.offsetHeight > $('day-rows').clientHeight ? 'start' : 'nearest' });
     }
 
     /** The board again, keeping the line that was chosen under the cursor. */
@@ -153,6 +159,13 @@
       draw();
     }
 
+    /** PgUp PgDn: the chosen row's answer, when it is longer than its box; else the sheet. */
+    function page(dir) {
+      const whole = $('day-rows').querySelector('.on .whole');
+      const box = whole && whole.scrollHeight > whole.clientHeight ? whole : $('day-rows');
+      box.scrollTop += dir * Math.max(40, box.clientHeight - 40);
+    }
+
     const ALT = {
       KeyP: (one) => one && !one.done && pick.open({ title: `把「${one.text}」交到哪個專案`, onPick: (cwd) => hand(one, { cwd }) }),
       KeyM: () => { who = Face.nextWho(who, view.models); draw(); },
@@ -191,6 +204,7 @@
       if (event.altKey) { if (ALT[event.code]) ALT[event.code](line(), event); return true; }
       if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { enter(); return true; }
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { step(event.key === 'ArrowDown' ? 1 : -1); return true; }
+      if (event.key === 'PageDown' || event.key === 'PageUp') { page(event.key === 'PageDown' ? 1 : -1); return true; }
       if (event.key === 'Tab') { at = Face.nextWaiting(view, at); draw(); return true; }
       return false;
     }

@@ -153,15 +153,15 @@ test('action tool line: it says 套了 or 記成動作 with the person\'s line, 
   const view = loadView();
   const run = 'C:\\data\\actions\\accent\\run.js';
   const acted = view.describe({ id: 't1', kind: 'tool', name: 'mcp__flaude__Act', summary: 'accent', detail: '{}', result: 'Applied', html: { act: { name: 'accent', says: '把主色換成<另一個>顏色', file: run } } }).html;
-  assert.match(acted, /<span class="tn">動作<\/span><span class="ts fl" data-path="C:\\data\\actions\\accent\\run\.js"[^>]*>套了 把主色換成&lt;另一個&gt;顏色<\/span>/);
+  assert.match(acted, /<span class="tn k-other">動作<\/span><span class="ts fl" data-path="C:\\data\\actions\\accent\\run\.js"[^>]*>套了 把主色換成&lt;另一個&gt;顏色<\/span>/);
   const kept = view.describe({ id: 't2', kind: 'tool', name: 'mcp__flaude__Keep', summary: 'x', detail: '{}', result: 'Kept', html: { act: { name: 'accent', says: '把主色換成另一個顏色', file: run, kept: true } } }).html;
   assert.match(kept, />記成動作：把主色換成另一個顏色<\/span>/);
   assert.doesNotMatch(kept, /hbox|hframe/, 'no frame under it: it is not an Html render');
   const refused = view.describe({ id: 't3', kind: 'tool', name: 'mcp__flaude__Keep', summary: '把主色換成另一個顏色', detail: '{}', result: 'Not kept.', isError: true }).html;
   assert.doesNotMatch(refused, /記成動作/, 'a keep that was turned away does not read as kept');
   assert.match(refused, /class="tool bad"/);
-  assert.match(refused, /<span class="tn">動作<\/span>/, 'named as the page names it, not by its MCP name');
-  assert.match(view.describe({ id: 't4', kind: 'tool', name: 'mcp__flaude__Html', summary: 'HTML', detail: '{}' }).html, /<span class="tn">mcp__flaude__Html<\/span>/, 'the other tools keep their names');
+  assert.match(refused, /<span class="tn k-other">動作<\/span>/, 'named as the page names it, not by its MCP name');
+  assert.match(view.describe({ id: 't4', kind: 'tool', name: 'mcp__flaude__Html', summary: 'HTML', detail: '{}' }).html, /<span class="tn k-other">mcp__flaude__Html<\/span>/, 'the other tools keep their names');
 });
 
 test('action tool line: before Flaude has answered, the line already says which action', () => {

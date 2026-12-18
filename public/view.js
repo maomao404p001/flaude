@@ -57,7 +57,7 @@
     // An edit that failed says why under its line, whether or not the change itself is folded.
     const shown = shownOutput(item);
     const failed = item.isError && item.result && !shown.whole ? wholeOutput(item) : '';
-    return `<details class="tool edit${item.isError ? ' bad' : ''}"${out + into <= OPEN_LINES && !PLAN_FILE.test(item.diff.file) ? ' open' : ''}><summary><span class="tn">${escapeHtml(item.name)}</span>`
+    return `<details class="tool edit${item.isError ? ' bad' : ''}"${out + into <= OPEN_LINES && !PLAN_FILE.test(item.diff.file) ? ' open' : ''}><summary><span class="tn k-${kindOf(item.name)}">${escapeHtml(item.name)}</span>`
       + `<span class="ts">${escapeHtml(baseName(item.diff.file))}</span>${count}</summary>${diffHtml(item.diff)}${failed}</details>${shown.html}`;
   }
 
@@ -85,6 +85,17 @@
   /** All of what a tool gave back, inside its fold: drawn as the short output is. */
   const wholeOutput = (item) => `<pre class="tr${item.isError ? ' bad' : ''}">${htmlOf(readOutput(item.result).pieces)}</pre>`;
 
+  /** The kind of a tool, for the colour of its name: running, reading, changing, an agent, the web, or anything else. */
+  function kindOf(name) {
+    const n = String(name || '');
+    if (/^(Bash|PowerShell|BashOutput|KillShell|Monitor)$/.test(n)) return 'run';
+    if (/^(Read|Grep|Glob|LS|LSP)$/.test(n)) return 'read';
+    if (/^(Edit|Write|MultiEdit|NotebookEdit)$/.test(n)) return 'edit';
+    if (/^(Agent|Task)$/.test(n)) return 'agent';
+    if (/^(WebFetch|WebSearch)$/.test(n)) return 'web';
+    return 'other';
+  }
+
   function toolHtml(item) {
     const blocked = hookSaidNo(item);
     if (item.diff && !blocked) return editHtml(item);
@@ -98,7 +109,7 @@
     // A test run is drawn as its bar (public/testbar.js); what it printed stays in the fold.
     const shown = blocked ? { html: '', whole: false } : item.run ? { html: runHtml(item.run), whole: false } : shownOutput(item);
     const result = blocked ? `<p class="hw">${escapeHtml(hookWords(item.result))}</p>` : item.result && !shown.whole ? wholeOutput(item) : '';
-    return `<details class="tool${item.isError ? ' bad' : ''}"${blocked ? ' open' : ''}><summary><span class="tn">${escapeHtml(act || ACTION_TOOL.test(item.name) ? '動作' : item.name)}</span>${summary}`
+    return `<details class="tool${item.isError ? ' bad' : ''}"${blocked ? ' open' : ''}><summary><span class="tn k-${act || ACTION_TOOL.test(item.name) ? 'other' : kindOf(item.name)}">${escapeHtml(act || ACTION_TOOL.test(item.name) ? '動作' : item.name)}</span>${summary}`
       + `${blocked ? '<span class="hk">被 hook 擋下</span>' : ''}${stateHtml(item, blocked)}</summary><pre>${escapeHtml(item.detail || '')}</pre>${result}</details>${shown.html}`
       // A sub-agent it started: one quiet line under it, live (public/agents.js).
       + agentHtml(item.agent, Date.now(), COMMANDS.includes(item.name))

@@ -112,5 +112,36 @@
     return '';
   }
 
-  return { changedLines, languageOf, isMarkdown, describe, sizeWords, hexOf, themeOf, forwards, baseOf };
+  /**
+   * A question asked under a file: the file named (and the lines, when a part is picked), the part as its quote.
+   * picked: {text, from, to} or null; from and to are lines, 0 when not known (picked in the rendering).
+   */
+  function askOf({ file, picked, question }) {
+    const said = String(question || '').trim();
+    const part = picked && String(picked.text || '').trim();
+    if (!said && !part) return null;
+    const lines = part && picked.from ? (picked.to > picked.from ? `第 ${picked.from}–${picked.to} 行` : `第 ${picked.from} 行`) : '';
+    const about = `關於 ${file}${lines ? `（${lines}）` : part ? '（引用的那段）' : ''}：`;
+    // The file and the lines are in the sentence; the part goes as its quote (a quote's source names only a model).
+    return { text: `${about}${said || '這段'}`, ...(part ? { quote: part } : {}) };
+  }
+
+  /**
+   * Which conversation a question under file tile id goes to: the one it was opened from while that is open; none when
+   * that one is closed (never another one's, which may be another project's); with none recorded, the nearest before it.
+   */
+  function askTargetOf({ id, from, order, isConv }) {
+    if (from) return isConv(from) ? from : '';
+    const at = order.indexOf(id);
+    return order.slice(0, Math.max(0, at)).reverse().find(isConv) || order.find(isConv) || '';
+  }
+
+  /** The ask line's words: which tile Enter hands the question to, and whether that one talks or does the work. */
+  function askWordsOf(target, part = '') {
+    const what = part ? `問選起來的那段：${part.replace(/\s+/g, ' ').slice(0, 20)}…` : '問這個檔（選起來的那段會一起帶去）';
+    if (!target) return `${what}　這裡沒有對話格可以交給`;
+    return `${what}　Enter 交給「${target.name}」${target.chat ? '聊天' : '做事：它會照著動手改'}`;
+  }
+
+  return { changedLines, languageOf, isMarkdown, describe, sizeWords, hexOf, themeOf, forwards, baseOf, askOf, askTargetOf, askWordsOf };
 });

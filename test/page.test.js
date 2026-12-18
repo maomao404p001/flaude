@@ -226,3 +226,18 @@ test('page: the quote over the line is one plain line: Markdown marks are taken 
   assert.equal(plain('- PM2 的清單裡沒有它，所以 `pm2 delete` 清不掉。\n  - 清單上看起來一切正常'), 'PM2 的清單裡沒有它，所以 pm2 delete 清不掉。');
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'tile.js'), 'utf8'), /plain\(quote\.text\)/);
 });
+
+test('page: an enlarged screenshot scrolls under its browser bar, whose close button stays where it is', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const prose = fs.readFileSync(path.join(__dirname, '..', 'public', 'prose.css'), 'utf8');
+  const rule = (selector) => (new RegExp(`^${selector.replace(/[.:]/g, '\\$&')} \\{([^}]*)\\}`, 'm').exec(prose) || [])[1] || '';
+  // The box itself does not scroll: what is absolute in it would go up with the picture.
+  assert.ok(!/overflow: auto/.test(rule('.hbig.lbig')), rule('.hbig.lbig'));
+  assert.match(rule('.hbig .lscroll'), /overflow: auto/);
+  // The bar (three dots, the address, 關掉) is outside what scrolls.
+  assert.match(rule('.hbig'), /flex-direction: column/);
+  assert.match(rule('.hbig .lscroll'), /flex: 1/);
+  const frame = fs.readFileSync(path.join(__dirname, '..', 'public', 'htmlframe.js'), 'utf8');
+  assert.match(frame, /\$\{chromeHtml\(url, true\)\}<div class="lscroll"><img /);
+});

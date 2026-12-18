@@ -45,3 +45,36 @@ test('filetext: inside the editor every Alt key is Flaude\'s, and Ctrl+S saves; 
   assert.equal(forwards({ ctrlKey: true, shiftKey: true, code: 'KeyV' }), 'flip');
   assert.equal(forwards({ code: 'KeyS' }), '');
 });
+
+test('a question asked under a file names the file, the lines picked, and quotes the part', () => {
+  const { askOf } = require('../public/filetext.js');
+  const file = 'C:\\code\\allbox\\docs\\focus.md';
+  assert.deepEqual(askOf({ file, picked: null, question: ' 這份還準嗎 ' }), { text: `關於 ${file}：這份還準嗎` });
+  const lines = askOf({ file, picked: { text: '1/24 之後', from: 12, to: 18 }, question: '改成月底' });
+  assert.deepEqual(lines, { text: `關於 ${file}（第 12–18 行）：改成月底`, quote: '1/24 之後' });
+  assert.equal(askOf({ file, picked: { text: 'x', from: 3, to: 3 }, question: 'a' }).text, `關於 ${file}（第 3 行）：a`);
+  // Picked in the rendering: no lines are known; the part alone is a question too.
+  assert.deepEqual(askOf({ file, picked: { text: '書籤', from: 0, to: 0 }, question: '' }), { text: `關於 ${file}（引用的那段）：這段`, quote: '書籤' });
+  assert.equal(askOf({ file, picked: null, question: '  ' }), null, 'nothing asked, nothing sent');
+});
+
+test('a question under a file goes to the conversation that opened it, never to another one when that one is closed', () => {
+  const { askTargetOf } = require('../public/filetext.js');
+  const open = new Set(['a', 'b']);
+  const isConv = (one) => open.has(one);
+  const order = ['a', 'f', 'b'];
+  assert.equal(askTargetOf({ id: 'f', from: 'b', order, isConv }), 'b');
+  assert.equal(askTargetOf({ id: 'f', from: 'gone', order, isConv }), '', 'its own is closed: none');
+  assert.equal(askTargetOf({ id: 'f', from: '', order, isConv }), 'a', 'none recorded: the nearest before it');
+  assert.equal(askTargetOf({ id: 'f', from: '', order: ['f', 'b'], isConv }), 'b', 'none before: the first there is');
+  assert.equal(askTargetOf({ id: 'f', from: '', order: ['f'], isConv }), '');
+});
+
+test('the ask line says which tile gets the question, and that a work tile will act on it', () => {
+  const { askWordsOf } = require('../public/filetext.js');
+  assert.match(askWordsOf({ name: 'allbox', chat: false }), /Enter 交給「allbox」做事：它會照著動手改$/);
+  assert.match(askWordsOf({ name: '閒聊', chat: true }), /Enter 交給「閒聊」聊天$/);
+  assert.match(askWordsOf(null), /這裡沒有對話格可以交給$/);
+  assert.match(askWordsOf({ name: 'a', chat: true }, '1/24  之後'), /^問選起來的那段：1\/24 之後…/);
+  assert.doesNotMatch(askWordsOf({ name: 'a', chat: false }), /送去對話/);
+});

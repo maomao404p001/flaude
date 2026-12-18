@@ -22,11 +22,25 @@
     return (line.rows || []).map((row) => `${row.who} · ${row.where}`).concat((line.looks || []).map((look) => look.who)).join('、');
   }
 
+  /** A line's name without the marks of markdown: a line begun from a pasted answer keeps its `# ` and `**` otherwise. */
+  const bare = (text) => String(text || '').replace(/^\s*#{1,6}\s+/, '').replace(/\*\*|__|`/g, '');
+
+  /** The holder a reply would go to: the one whose words stand under the line. */
+  function mainRow(line) {
+    const rows = line.rows || [];
+    return rows.find((row) => row.id === line.reply) || rows[rows.length - 1] || null;
+  }
+
+  /** The whole latest answer of a line's holder, for the chosen row: read there, without opening its tile. */
+  function wholeOf(line) {
+    const main = line.decision ? null : mainRow(line);
+    return main && typeof main.whole === 'string' ? main.whole.trim() : '';
+  }
+
   /** The line under a line's name: a decision as written, else where it stands in its holder's own first paragraph. */
   function conclusion(line) {
     if (line.decision) return `決定：${line.decision}`;
-    const rows = line.rows || [];
-    const main = rows.find((row) => row.id === line.reply) || rows[rows.length - 1];
+    const main = mainRow(line);
     if (main && main.lead) return main.lead;
     const look = (line.looks || []).slice().reverse().find((one) => one.lead);
     return look ? look.lead : '';
@@ -49,10 +63,13 @@
   function rowHtml(line, n, chosen, flourish = false) {
     const from = line.fromWords ? `<span class="df">${escapeHtml(line.fromWords)}</span>` : '';
     const under = conclusion(line);
+    // The chosen row is read whole, as it was written; the others say where they stand in two lines.
+    const whole = chosen ? wholeOf(line) : '';
+    const said = whole ? `<div class="ru whole">${Md.render(whole, {}).html}</div>` : under ? `<div class="ru">${escapeHtml(under)}</div>` : '';
     return `<div class="row dl st-${line.state}${chosen ? ' on' : ''}${flourish ? ' justdone' : ''}" role="option" data-n="${n}">`
       + `<span class="dk">${line.state === 'done' ? '✓' : KIND_MARK[line.kind] || KIND_MARK.result}</span>`
-      + `<div class="rb"><div class="rn"><span class="dt">${escapeHtml(line.text)}</span>${from}</div>`
-      + (under ? `<div class="ru">${escapeHtml(under)}</div>` : '') + holderLines(line) + partsHtml(line) + triedHtml(line) + '</div>'
+      + `<div class="rb"><div class="rn"><span class="dt">${escapeHtml(bare(line.text))}</span>${from}</div>`
+      + said + holderLines(line) + partsHtml(line) + triedHtml(line) + '</div>'
       + `<div class="rr"><span class="ds">${STATE_WORDS[line.state]}</span><span class="dw">${escapeHtml(holders(line))}</span></div></div>`;
   }
 
@@ -67,7 +84,7 @@
     const names = made ? made.files.map((file) => `${file.path} +${file.added} −${file.removed}`).join('\n') + more : '';
     const facts = !made ? '' : made.n === 0 ? '<span>沒有改檔案</span>' : `<span title="${escapeHtml(names)}">${made.n} 個檔 <b class="plus">+${made.added}</b> <b class="minus">−${made.removed}</b></span>`;
     const shot = made && /^[\w-]+$/.test(String(made.shot || '')) ? `<a class="dshot" href="/look/${made.shot}" target="_blank" rel="noopener"><img src="/look/${made.shot}" alt="做好的樣子"></a>` : '';
-    const act = line.state === 'busy' ? '' : '<button type="button" class="ac-key" data-try="keep"><b>Alt+A</b> 收下</button><button type="button" class="ac-key" data-try="drop"><b>Alt+R</b> 退</button><button type="button" class="ac-key" data-try="talk"><b>Alt+O</b> 討論</button>';
+    const act = line.state === 'busy' ? '' : '<button type="button" class="ac-key" data-try="keep"><b>Alt+A</b> 收下</button><button type="button" class="ac-key" data-try="drop"><b>Alt+R</b> 退</button><button type="button" class="ac-key" data-try="talk"><b>Alt+O</b> 打開那一格</button>';
     return `${shot}<div class="dtr">${facts}${tests}${act}</div>`;
   }
 
@@ -98,7 +115,7 @@
         : `寫下你的決定，Enter 存；沒打字按 Enter：請 ${name} 把選項攤開`;
     }
     if (needsTile(line)) return 'Claude 在問你問題：Enter 打開那一格回答（選項在那裡）';
-    if (line.tried && line.state !== 'busy') return 'Alt+A 收下　Alt+R 退　想改就打一句，Enter 叫它再改';
+    if (line.tried && line.state !== 'busy') return 'Alt+A 收下　Alt+R 退　Alt+O 打開那一格　想改就打一句，Enter 叫它再改';
     if (line.reply) return '回它一句，Enter 送出（不用打開）；沒打字按 Enter 打開成一格';
     if (line.looks.length) return `補一句再按 Enter：請 ${name} 再查一次　Alt+D 完成`;
     return `Enter 交給 ${name}（${who && who !== 'claude' ? '只查不改' : '聊天'}）　Alt+P 選專案交出去　打字再 Enter：帶一句補充`;
@@ -111,9 +128,9 @@
     if (!view.lines[at]) return [['Enter', '寫下'], ['↑↓', '選'], ['Ctrl+↑', '打過的字'], ['Alt+Y', '昨天'], ['Esc', '收起來']];
     if ((view.lines[at].parts || []).length) return [['Alt+S', '收下這一條'], ['Alt+Shift+S', '不要這一條'], ['Alt+D', '完成'], ['Tab', '下個在等你的']];
     const tried = view.lines[at].tried;
-    if (tried && !tried.ended) return [['Alt+A', '收下'], ['Alt+R', '退'], ['Alt+O', '打開來討論'], ['Enter', '回它一句'], ['Tab', '下個在等你的']];
+    if (tried && !tried.ended) return [['Alt+A', '收下'], ['Alt+R', '退'], ['Alt+O', '打開那一格'], ['Enter', '回它一句'], ['PgUp PgDn', '捲回答'], ['Tab', '下個在等你的']];
     // The foot names five; the rest (again, order, take off, split) are on the keys page.
-    return [['Alt+P', '選專案交出去'], ['Alt+M', '換誰做'], ['Alt+O', '打開成一格'], ['Alt+D', '完成'], ['Tab', '下個在等你的']];
+    return [['Alt+P', '選專案交出去'], ['Alt+M', '換誰做'], ['Alt+O', '打開成一格'], ['Alt+D', '完成'], ['PgUp PgDn', '捲回答'], ['Tab', '下個在等你的']];
   }
 
   const listed = (label, names) => (names.length ? `<div><b>${label} ${names.length}</b>　${escapeHtml(names.join('、'))}</div>` : '');
@@ -189,5 +206,5 @@
     return next.lines.filter((line) => line.state === 'done' && known.has(line.id) && !was.has(line.id)).map((line) => line.id);
   }
 
-  return { CHECK_ROW, needsTile, keepRow, rowHtml, rowsHtml, justDone, placeholder, keysFor, checkHtml, timeHtml, capOf, firstRow, nextWaiting, nextWho, conclusion, holders };
+  return { CHECK_ROW, needsTile, keepRow, rowHtml, rowsHtml, justDone, placeholder, keysFor, checkHtml, timeHtml, capOf, firstRow, nextWaiting, nextWho, conclusion, wholeOf, bare, holders };
 });

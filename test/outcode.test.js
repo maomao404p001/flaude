@@ -84,7 +84,7 @@ test('nothing printed reaches the page as html', () => {
   [nasty, `${ESC}[31m${nasty}${ESC}[0m`, JSON.stringify({ [nasty]: nasty }), `{"a":"${nasty.replace(/"/g, '\\"')}`, `${ESC}]8;;"><b>${ESC}\\x`].forEach((raw) => {
     assert.doesNotMatch(html(raw).replace(/<span class="[a-z -]+">|<\/span>/g, ''), /[<>"']/, raw);
   });
-  assert.match(html(nasty), /^&lt;img src=x onerror=&quot;a\(\)&quot;&gt; &amp; &#39;`$/);
+  assert.match(html(nasty).replace(/<span class="[a-z -]+">|<\/span>/g, ''), /^&lt;img src=x onerror=&quot;a\(\)&quot;&gt; &amp; &#39;`$/);
 });
 
 test('the end of long output keeps its colours and says how many lines were left out', () => {

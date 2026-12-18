@@ -21,6 +21,7 @@ const { FRAME_HEADERS } = require('./lib/htmldoc');
 const { createProjects } = require('./lib/projects');
 const { createManager } = require('./lib/manager');
 const { projectNamed, writeChatPrompt } = require('./lib/chatprompt');
+const { checkHandCard, oneProject, WORK_PROMPT_FILE } = require('./lib/handcard');
 const { spawnClaude, checkClaude, learnFlags, isUuid } = require('./lib/claude');
 const { createScout } = require('./lib/chat');
 const { detectModels } = require('./lib/models');
@@ -78,7 +79,7 @@ const PROMPT_MS = 10 * 60 * 1000;
 // A page's stamp as a tab may say it (lib/page.js makes twelve hex digits).
 const STAMP = /^[0-9a-f]{1,64}$/;
 // What begins work: turned away while the server is about to be stopped, so no sentence is taken and then cut off.
-const BEGINS_WORK = /^\/(api\/(send|resend|start|fork|takeover|handoff|day\/hand)|door\/v1\/(say|start|day\/hand))$/;
+const BEGINS_WORK = /^\/(api\/(send|resend|start|fork|takeover|handoff|handcard|day\/hand)|door\/v1\/(say|start|day\/hand))$/;
 const MAX_ITEM_ID = 60;
 const TIME_SCAN_MS = 60000;
 // The tab's icon before the page has drawn its own in the theme's colours, and for a browser that asks for an .ico;
@@ -97,7 +98,7 @@ const WALL_BODY = 15 * 1024 * 1024;
 const TOOL_BODY = 600 * 1024;
 const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
-const BIG = { '/api/send': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
+const BIG = { '/api/send': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
   missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
   login: 'Claude Code 還沒登入：在終端機執行 claude auth login',
@@ -222,7 +223,8 @@ function create(opts) {
   const tries = createTries({ dataDir: opts.dataDir });
 
   function startWith(how) {
-    const tooled = withTools(how.lean && chatPrompt ? { ...how, promptFile: chatPrompt } : how);
+    const promptFile = how.lean ? chatPrompt : WORK_PROMPT_FILE;
+    const tooled = withTools(promptFile ? { ...how, promptFile } : how);
     try { return startClaude({ ...tooled.how, settings: tries.settingsFor(how.cwd) }); } catch (err) { tooled.done(); throw err; }
   }
 
@@ -439,7 +441,7 @@ function create(opts) {
     if (!target.ok || !isConvId(body.conv) || typeof body.item !== 'string' || !body.item || body.item.length > MAX_ITEM_ID) return sendJson(res, 400, { error: target.ok ? '那句話的代號不對' : target.error });
     const status = setup === 'ok' ? 'ok' : await refreshSetup();
     if (status !== 'ok') return sendJson(res, 409, { error: SETUP_HELP[status] || 'Claude Code 還沒準備好' });
-    const sent = workspace.resend(body.conv, body.item);
+    const sent = await workspace.resend(body.conv, body.item);
     return sent.error ? sendJson(res, sent.missing ? 404 : 409, { error: sent.error }) : sendJson(res, 202, { id: sent.id, conv: sent.conv });
   }
 
@@ -464,6 +466,23 @@ function create(opts) {
   /** 帶去做事: a chat's conclusion becomes the first sentence of a work conversation in a project. */
   async function carry(res, body) {
     if (body.create !== undefined) return carryToNew(res, body);
+    return toProject(res, body, (to) => workspace.handoff(to.id, to.cwd, { back: to.back }));
+  }
+
+  /** A 交給 card pressed (lib/handcard.js): work in the project it names, or the one picked, begins with its words. Only on his own press. */
+  async function handCard(res, body) {
+    if (body.typed !== true) return sendJson(res, 403, { error: '要自己按才會開工' });
+    const card = checkHandCard(body);
+    if (!card.ok) return sendJson(res, 400, { error: card.error });
+    if (typeof body.project !== 'string' && typeof body.cwd !== 'string') return sendJson(res, 400, { error: '沒有資料夾' });
+    // Work starts there at once: of two folders with that name he says which.
+    const cwd = typeof body.project === 'string' ? oneProject(await projects.list().catch(() => []), body.project) : body.cwd;
+    if (!cwd) return sendJson(res, 409, { error: '這台電腦沒有這個專案，或有好幾個同名的，請從清單選', unknown: true });
+    return toProject(res, { id: body.id, cwd }, (to) => workspace.handCard({ ...card.value, id: to.id, cwd: to.cwd }));
+  }
+
+  /** What is carried to a project, once the project and Claude Code are there. */
+  async function toProject(res, body, go) {
     // A project by name (the button under a chat's answer): only one on this machine's list of projects.
     const named = typeof body.project === 'string' ? projectNamed(await projects.list().catch(() => []), body.project) : null;
     if (named === '') return sendJson(res, 409, { error: '這個名字不在這台電腦的專案清單裡，請從清單選', unknown: true });
@@ -471,7 +490,7 @@ function create(opts) {
     if (!checked.ok) return sendJson(res, 400, { error: checked.error });
     const status = setup === 'ok' ? 'ok' : await refreshSetup();
     if (status !== 'ok') return sendJson(res, 409, { error: SETUP_HELP[status] || 'Claude Code 還沒準備好' });
-    const made = await workspace.handoff(checked.value.id, checked.value.cwd, { back: checked.value.back });
+    const made = await go(checked.value);
     return made.error ? sendJson(res, 409, { error: made.error }) : sendJson(res, 200, { id: made.id });
   }
 
@@ -661,6 +680,7 @@ function create(opts) {
     if (pathname === '/api/site/keep') return keepTaken(res, body);
     if (pathname === '/api/space/name') return spaceName(res, body);
     if (pathname === '/api/handoff') return carry(res, body);
+    if (pathname === '/api/handcard') return handCard(res, body);
     return sendJson(res, 404, { error: '沒有這個功能' });
   }
 

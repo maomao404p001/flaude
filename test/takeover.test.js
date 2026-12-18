@@ -212,7 +212,8 @@ test('one of Flaude\'s own that was carried on in a terminal is taken back with 
   assert.deepEqual(texts.slice(0, 2), ['問', '在終端機裡答的']);
   assert.equal(texts.includes('回來了'), true);
   assert.equal(t.ws.snapshot().convs['c-1'].outside, 0);
-  assert.deepEqual(t.m.state.ended, [4242], 'its own process was not the one ended');
+  assert.deepEqual(t.m.state.ended, [4242, own], 'the terminal\'s is ended first; its own, let go of for the record read from there, is not left beside the new one');
+  assert.equal(t.claude.procs.length, 2);
 });
 
 test('the list\'s line for a conversation in a terminal offers taking it over and forking, never only watching', () => {

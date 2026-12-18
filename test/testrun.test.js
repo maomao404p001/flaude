@@ -45,6 +45,10 @@ test('testrun: anything else is not a test run, and a long run is drawn in propo
   assert.equal(readRun(out('plain')), null);
   assert.equal(readRun(''), null);
   assert.equal(readRun('# pass 3\n'), null, 'one stray line is not a run');
+  // Cut down to its pass and fail lines, with other words after: still a run.
+  const cut = readRun('# pass 2308\n# fail 0\n哪一大題最多人錯？111 到 115 年全國答對率');
+  assert.deepEqual([cut.runner, cut.passed, cut.failed], ['node:test', 2308, 0]);
+  assert.deepEqual([readRun('# fail 2\n# pass 5\n').failed, readRun('# fail 2\n# pass 5\n').passed], [2, 5]);
   const lines = Array.from({ length: 250 }, (_, i) => `ok ${i + 1} - t${i}`).join('\n');
   const long = readRun(`TAP version 13\n${lines}\n1..250\n# tests 250\n# pass 250\n# fail 0\n# duration_ms 900\n`);
   assert.deepEqual([long.total, long.passed, long.cells], [250, 250, '']);
