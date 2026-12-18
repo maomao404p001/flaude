@@ -5,7 +5,7 @@
 (function (root) {
   const { escapeHtml } = root.FlaudeMd;
   const { wan, baseName } = root.FlaudeView;
-  const { underline, faceOf, tagOf, atWork } = root.FlaudePreview;
+  const { underline, faceOf, tagOf, whereOf, atWork } = root.FlaudePreview;
 
   function rowHtml(row, n, chosen) {
     const on = chosen ? ' on' : '';
@@ -19,8 +19,11 @@
     }
     const unread = row.unreadAt > 0;
     const busy = atWork(row);
-    const tag = tagOf(row, Date.now());
-    const side = unread ? `<span class="ago">${escapeHtml(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeHtml(tag)}</span>`;
+    // Where it is stands under the tag; the tag then says when, not which workspace.
+    const where = whereOf(row);
+    const tag = tagOf(where ? { ...row, oneSpace: true } : row, Date.now());
+    const lamp = unread ? `<span class="ago">${escapeHtml(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeHtml(tag)}</span>`;
+    const side = where ? `<span class="rr-col"><span class="rr-tag">${lamp}</span><span class="rw">${escapeHtml(where)}</span></span>` : lamp;
     // The face says where it is: round for a tile, square for one with no tile that is still there, an outline for one that is closed.
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;

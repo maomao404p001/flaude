@@ -68,6 +68,7 @@ const { createActionRoutes } = require('./lib/actionroutes');
 const { sourceOf } = require('./lib/update');
 const { createUpdateRoutes, PAGE_ID } = require('./lib/updateroutes');
 const { sendJson, serveStatic, PAGE_FILES, readJson, isLocalRequest, checkSend, checkCwd, checkTarget, checkName, checkLayout, checkSpace, checkMode, checkSizes, checkCarry, isConvId } = require('./lib/http');
+const { createHyprWhere } = require('./lib/hyprwhere');
 
 const HEARTBEAT_MS = 25000;
 // What reaches a Claude Code session by its id: refused outright in a walled copy for one not its own.
@@ -116,6 +117,7 @@ const ABOUT = aboutOf();
  * @param {string} [opts.themesDir] the themes Flaude comes with; a person's own are in the data folder
  * @param {string} [opts.publicDir] where the page's files are, changed in tests
  * @param {Function} [opts.spawnClaude] [opts.checkClaude] [opts.detectModels] [opts.sessions] [opts.running] [opts.takeover] [opts.files] replaced in tests
+ * @param {{locate:Function}} [opts.where] where a terminal's claude is on the desktop (lib/hyprwhere.js), replaced in tests
  * @param {{walled:boolean, roots:string[]}} [opts.fileWall] where a test copy may read and write files (lib/fileroutes.js)
  * @param {{walled:boolean, roots:string[], parent?:string}} [opts.newProjects] where 開新的 may make a project folder, and a parent instead of the derived one
  * @param {number} [opts.fleetMs] how often the sessions running outside Flaude are looked at
@@ -226,6 +228,14 @@ function create(opts) {
     const promptFile = how.lean ? chatPrompt : WORK_PROMPT_FILE;
     const tooled = withTools(promptFile ? { ...how, promptFile } : how);
     try { return startClaude({ ...tooled.how, settings: tries.settingsFor(how.cwd) }); } catch (err) { tooled.done(); throw err; }
+  }
+
+  // A terminal's claude says where its window is: the desktop's workspace and screen (Hyprland only).
+  const where = opts.where || createHyprWhere();
+  async function withWhere(list) {
+    const pidOf = (row) => (row.kind === 'session' && row.live ? row.pid : row.outside) || 0;
+    const found = await where.locate(list.rows.map(pidOf)).catch(() => ({}));
+    return { ...list, rows: list.rows.map((row) => (found[pidOf(row)] ? { ...row, where: found[pidOf(row)] } : row)) };
   }
 
   const workspace = createWorkspace({
@@ -518,7 +528,10 @@ function create(opts) {
     if (body.cwd === undefined) return sendJson(res, 200, { id: workspace.newTile({ work: body.work === true }) });
     const checked = checkCwd(body);
     if (!checked.ok) return sendJson(res, 400, { error: checked.error });
-    return sendJson(res, 200, { id: workspace.newTile({ cwd: checked.value }) });
+    // A Flaude workspace (1 to 9) to put it on, chosen on the phone; none: the one on show.
+    const space = body.space === undefined ? null : checkSpace({ n: body.space });
+    if (space && !space.ok) return sendJson(res, 400, { error: space.error });
+    return sendJson(res, 200, { id: workspace.newTile({ cwd: checked.value, space: space ? space.value : 0 }) });
   }
 
   /**
@@ -755,7 +768,7 @@ function create(opts) {
     if (pathname === '/api/busy') { sendJson(res, 200, busy()); return Promise.resolve(); }
     if (pathname === '/api/typed') { sendJson(res, 200, typed.handle('GET', pathname, {}).json); return Promise.resolve(); }
     if (pathname === '/api/devices') { sendJson(res, 200, phone.handle('GET', pathname, {}).json); return Promise.resolve(); }
-    if (pathname === '/api/list') return workspace.list().then((list) => sendJson(res, 200, list));
+    if (pathname === '/api/list') return workspace.list().then(withWhere).then((list) => sendJson(res, 200, list));
     // The 背景 panel: the conversations that are doing something or kept going, and the rest of the machine.
     if (pathname === '/api/background') {
       return Promise.all([workspace.list(), background.list()]).then(([list, found]) => sendJson(res, 200, {

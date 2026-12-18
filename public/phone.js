@@ -7,7 +7,7 @@
   const doc = root.document;
   const Face = root.FlaudePhoneFace;
   const { arrange, lay } = root.FlaudeInbox;
-  const { underline, faceOf, tagOf, atWork } = root.FlaudePreview;
+  const { underline, faceOf, tagOf, whereOf, atWork } = root.FlaudePreview;
   const { hueOf } = root.FlaudePalette;
   const $ = (id) => doc.getElementById(id);
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -67,7 +67,9 @@
     const busy = atWork(row);
     // On the phone the time says more than the workspace: the tag is as when every tile is on one workspace.
     const tag = tagOf({ ...row, oneSpace: true }, now);
-    const side = unread ? `<span class="ago">${escapeText(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeText(tag)}</span>`;
+    const where = whereOf(row);
+    const lamp = unread ? `<span class="ago">${escapeText(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeText(tag)}</span>`;
+    const side = where ? `<span class="rr-col"><span class="rr-tag">${lamp}</span><span class="rw">${escapeText(where)}</span></span>` : lamp;
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;
     const square = row.kind === 'conv' && !row.open && !quiet;
@@ -163,8 +165,20 @@
     try {
       const found = (await get('/api/projects')).projects || [];
       if (!found.length) { onNotice('這台電腦上還沒有專案'); return; }
-      card.open({ title: '在哪個專案做事', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => post('/api/new', { cwd: one.cwd }).then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message)) })) });
+      card.open({ title: '在哪個專案做事', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => pickSpace(one) })) });
     } catch (err) { onNotice(err.message); }
+  }
+
+  /** Then which of Flaude's workspaces (1 to 9) it goes on; none chosen, the one on show on the desk. */
+  function pickSpace(project) {
+    const make = (space) => post('/api/new', space ? { cwd: project.cwd, space } : { cwd: project.cwd })
+      .then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message));
+    // The card has closed before an action runs (public/phonecard.js): this one opens in its place.
+    card.open({
+      title: `放在 Flaude 的哪個工作區（${project.name}）`,
+      actions: [{ label: '目前的工作區（預設）', run: () => make(0) }]
+        .concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ label: `工作區 ${n}`, run: () => make(n) }))),
+    });
   }
 
   function drawFiles() {

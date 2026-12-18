@@ -38,6 +38,7 @@ body.phone #rows { flex: none; min-height: 0; padding: 0; overflow: visible; }
 #rows .ru { font-size: calc(13px * var(--z)); }
 #rows .rr { font-size: calc(12px * var(--z)); }
 #rows .rr .dot { width: 10px; height: 10px; }
+#rows .rw { font-size: calc(11.5px * var(--z)); }
 #rows .tray { padding: 16px 16px 6px; font-size: calc(12.5px * var(--z)); }
 /* Under a row, uncovered by swiping it to the left. */
 #rows .acts { position: absolute; top: 0; right: 0; bottom: 0; display: flex; width: 184px; }

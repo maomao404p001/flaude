@@ -142,6 +142,16 @@
   }
 
   /** The small word at the right of a row: how long ago its unread answer came, or where it is. */
+  /**
+   * Where it is: a terminal's claude by its window on the desktop (`where`, from lib/hyprwhere.js: 工作區 3・左),
+   * one of Flaude's own tiles by Flaude's workspace. Nothing for one with no tile and no terminal.
+   */
+  function whereOf(row) {
+    if (row.where && row.where.space) return `工作區 ${row.where.space}${row.where.side ? `・${row.where.side}` : ''}`;
+    if (row.kind === 'conv' && row.open && !row.outside) return `Flaude 工作區 ${Number(row.space) || 1}`;
+    return '';
+  }
+
   function tagOf(row, now) {
     if (row.unreadAt > 0) return ago(row.unreadAt, now);
     if (atWork(row)) return row.asking > 0 ? '等你回答' : '在跑';
@@ -159,5 +169,5 @@
     return found ? found.id : '';
   }
 
-  return { plain, typedOf, previewOf, underline, ago, faceOf, rank, sortRows, trayOf, trays, inboxOf, inboxLine, tagOf, nextUnread, atWork };
+  return { plain, typedOf, previewOf, underline, ago, faceOf, rank, sortRows, trayOf, trays, inboxOf, inboxLine, tagOf, whereOf, nextUnread, atWork };
 });

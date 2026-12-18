@@ -259,6 +259,18 @@ test('a paired phone: a new work tile only in one of his projects; answers only 
   } finally { t.stop(); }
 });
 
+test('a paired phone: a new work tile on the Flaude workspace chosen, or the one on show; only 1 to 9', async () => {
+  const t = await paired(await boot());
+  try {
+    const made = await phone(t, 'POST', '/api/new', { body: { cwd: t.project, space: 4 } });
+    assert.equal(made.status, 200);
+    const state = (await desk(t, 'GET', '/api/state')).json;
+    assert.ok(((state.spaces['4'] || {}).tiles || []).includes(made.json.id), JSON.stringify(state.spaces));
+    assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: t.project, space: 12 } })).status, 400);
+    assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: t.project } })).status, 200);
+  } finally { t.stop(); }
+});
+
 test('a paired phone reads files through the same wall, and never the secrets or the pairing files', async () => {
   const t = await paired(await boot());
   try {

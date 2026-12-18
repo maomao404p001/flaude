@@ -448,6 +448,10 @@ body.pictured #desk-hint kbd { color: var(--fg); }
 .rr { flex: none; display: flex; align-items: center; gap: 7px; font-size: calc(11.5px * var(--z)); color: var(--green); }
 .rr .dim { color: var(--faint); }
 .rr .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+/* Where it is, under the tag: 工作區 3・左 (a terminal on the desktop), Flaude 工作區 2 (a tile here). */
+.rr-col { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.rr-tag { display: flex; align-items: center; gap: 7px; }
+.rw { color: var(--dim); font-size: calc(10.5px * var(--z)); white-space: nowrap; }
 #rows .none { padding: 18px 16px; color: var(--dim); }
 /* A tray's name and how many lie in it, then a rule that thins out. */
 .tray { display: flex; align-items: center; gap: .7em; padding: 10px 14px 3px 14px; color: var(--dim); font-size: calc(11.5px * var(--z)); }
