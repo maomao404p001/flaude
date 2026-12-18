@@ -160,10 +160,17 @@
     show('thread');
   }
 
+  /**
+   * His own projects only: a folder nobody has worked in that sits inside a hidden folder (~/.local/share/fcitx5,
+   * ~/.config/…) is a program's settings, listed only because it stands beside one he did use. The list comes
+   * most recently used first (lib/projects.js).
+   */
+  const mine = (one) => one.count > 0 || one.home || !String(one.cwd).split(/[\\/]/).some((part) => part.startsWith('.'));
+
   /** + : a work tile in one of his projects (on the desk too), then into it. */
   async function newWork() {
     try {
-      const found = (await get('/api/projects')).projects || [];
+      const found = ((await get('/api/projects')).projects || []).filter(mine);
       if (!found.length) { onNotice('這台電腦上還沒有專案'); return; }
       card.open({ title: '在哪個專案做事', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => pickSpace(one) })) });
     } catch (err) { onNotice(err.message); }
