@@ -49,6 +49,7 @@ const { commonParent, makeProjectFolder } = require('./lib/newproject');
 const { createGate } = require('./lib/filedoc');
 const { FILE_ID } = require('./lib/tidy');
 const { createTimeRoutes } = require('./lib/timeroutes');
+const { createBackground, NO_BACKGROUND } = require('./lib/background');
 const { ico } = require('./lib/ico');
 const { appFiles } = require('./lib/appmanifest');
 const { sendJson, serveStatic, PAGE_FILES, readJson, isLocalRequest, checkSend, checkCwd, checkTarget, checkName, checkLayout, checkSpace, checkMode, checkSizes, checkCarry, isConvId } = require('./lib/http');
@@ -140,6 +141,8 @@ function create(opts) {
   const walled = opts.walled === true;
   let owns = () => false;
   const running = walled ? NOTHING_RUNNING : opts.running || createRunning();
+  // What else runs on this machine, for the 背景 panel (lib/background.js); a test copy sees none of it.
+  const background = walled ? NO_BACKGROUND : opts.background || createBackground();
   const realSessions = opts.sessions || createSessions();
   // A chat is started with the chat prompt and the names of the projects (lib/chatprompt.js), kept fresh below.
   let chatPrompt = '';
@@ -534,6 +537,7 @@ function create(opts) {
     if (pathname === '/api/close') return onTarget(res, body, (id) => workspace.close(id));
     if (pathname === '/api/read') return onTarget(res, body, (id) => workspace.markRead(id));
     if (pathname === '/api/stop') return onTarget(res, body, (id) => ({ stopped: workspace.stop(id) }));
+    if (pathname === '/api/background/act') return background.act(body || {}).then((done) => sendJson(res, done.ok ? 200 : 409, done.ok ? { ok: true } : { error: done.error }));
     if (pathname === '/api/rename') return rename(res, body);
     if (pathname === '/api/layout') return layout(res, body);
     if (pathname === '/api/motion') return motion(res, body);
@@ -613,6 +617,12 @@ function create(opts) {
     if (pathname === '/api/busy') { sendJson(res, 200, busy()); return Promise.resolve(); }
     if (pathname === '/api/typed') { sendJson(res, 200, typed.handle('GET', pathname, {}).json); return Promise.resolve(); }
     if (pathname === '/api/list') return workspace.list().then((list) => sendJson(res, 200, list));
+    // The 背景 panel: the conversations that are doing something or kept going, and the rest of the machine.
+    if (pathname === '/api/background') {
+      return Promise.all([workspace.list(), background.list()]).then(([list, found]) => sendJson(res, 200, {
+        claude: list.rows.filter((row) => row.unreadAt > 0 || ['chat', 'relay', 'pack'].includes(row.mode) || row.kept || row.live || row.outside),
+        ...found }));
+    }
     if (pathname === '/api/peek') return peek(res, searchParams.get('id') || '');
     if (pathname === '/api/carries') return carries(res, searchParams.get('id') || '');
     if (pathname === '/api/newproject') return newParent().then((parent) => sendJson(res, 200, { parent, sep: path.sep }));

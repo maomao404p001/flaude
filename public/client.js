@@ -92,6 +92,7 @@
   const list = self.FlaudeList.create(document, { get, post, memory, onNotice: help.setNotice, onClose: () => tiles.refocus(), spaceLabel: (n) => tiles.spaceLabel(n) });
   // Alt+X: every project, its git state and size (public/filesheet.js); read-only.
   const fileSheet = self.FlaudeFileSheet.create(document, { get, post, onNotice: help.setNotice, onClose: () => tiles.refocus(), onChat: (row) => chatAbout(row) });
+  const background = self.FlaudeBackground.create(document, { get, post, onNotice: help.setNotice, onClose: () => tiles.refocus() });
   const pick = self.FlaudePick.create(document, { get, onNotice: help.setNotice, onClose: () => (day.isOpen() ? document.getElementById('day-say').focus() : tiles.refocus()) });
   const newProject = self.FlaudeNewProject.create(document, { get, post, onNotice: help.setNotice, onClose: () => tiles.refocus() });
   const day = self.FlaudeToday.create(document, { get, post, memory, onNotice: help.setNotice, onClose: () => tiles.refocus(), pick });
@@ -205,7 +206,8 @@
     document.title = unread ? `(${unread}) Flaude` : 'Flaude';
     favicon.setUnread(unread);
   }
-  document.getElementById('inbox-lamp').addEventListener('click', () => perform({ name: 'list' }));
+  // The lamp says how much runs in the background: pressed, it shows all of it.
+  document.getElementById('inbox-lamp').addEventListener('click', () => perform({ name: 'background' }));
 
   /** News of work that ended, on the page's own quiet line. Desktop notices are public/notify.js's, one a tile. */
   function announce(words) {
@@ -353,7 +355,7 @@
       onPick: (cwd, row) => post('/api/handoff', row.kind === 'back' ? { id: summary.id, back: true } : { id: summary.id, cwd }).then(done, failed) });
   }
 
-  const sheetUp = () => list.isOpen() || help.isOpen() || type.isOpen() || fileSheet.isOpen() || pick.isOpen() || newProject.isOpen() || menu.isOpen() || day.isOpen() || time.isOpen();
+  const sheetUp = () => background.isOpen() || list.isOpen() || help.isOpen() || type.isOpen() || fileSheet.isOpen() || pick.isOpen() || newProject.isOpen() || menu.isOpen() || day.isOpen() || time.isOpen();
 
   /** What an Alt key asks for. The list closes first when the key is about the tiles. */
   /** Alt+I: the other models are asked what they think: of what stands in the line, or of Claude's last answer. Claude is not asked. */
@@ -410,6 +412,8 @@
     if (time.isOpen()) return;
     if (action.name === 'day') { if (!list.isOpen()) { help.close(); type.close(); day.toggle(); } return; }
     if (day.isOpen()) return;
+    if (action.name === 'background') { help.close(); type.close(); list.close(); background.toggle(); return; }
+    if (background.isOpen()) return;
     if (action.name === 'list') { help.close(); type.close(); list.toggle(); if (list.isOpen()) did('list'); return; }
     if (action.name === 'keys') { type.close(); help.toggle(); return; }
     if (action.name === 'sendto') { if (!list.isOpen()) { help.close(); type.close(); sendToFrom(); } return; }
@@ -455,7 +459,7 @@
     const action = actionOf(event);
     // Asking for the new page works from anywhere, a sheet included: a page that is behind is the first thing to mend.
     if (action && action.name === 'update' && isBehind(loaded, current)) { event.preventDefault(); catchUp(true); return; }
-    if (list.onKey(event) || fileSheet.onKey(event) || pick.onKey(event) || newProject.onKey(event) || menu.onKey(event) || day.onKey(event) || time.onKey(event) || kit.onKey(event) || carries.onKey(event)) { event.preventDefault(); return; }
+    if (background.onKey(event) || list.onKey(event) || fileSheet.onKey(event) || pick.onKey(event) || newProject.onKey(event) || menu.onKey(event) || day.onKey(event) || time.onKey(event) || kit.onKey(event) || carries.onKey(event)) { event.preventDefault(); return; }
     if (!action && type.onKey(event)) { event.preventDefault(); return; }
     if (action) { event.preventDefault(); perform(action); return; }
     if (sheetUp()) return;

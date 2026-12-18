@@ -259,9 +259,25 @@ const app = create({
   sessions: { list: async () => SESSIONS, load: async () => null },
   // Canned: the Claude really running in this machine's terminals is not the demo's, and would be counted at work in the bar.
   running: NOTHING_RUNNING,
+  // Canned as well: what the 背景 panel shows (lib/background.js).
+  background: { list: async () => DEMO_BACKGROUND, act: async () => ({ ok: true }) },
   takeover: NO_TAKEOVER,
   projects: { list: async () => (flavour === 'empty' ? [] : PROJECTS) },
 });
+
+const DEMO_BACKGROUND = {
+  programs: [
+    { kind: 'program', key: 'p4498', pid: 4498, started: 1, self: true, name: 'Flaude', cmd: 'node server.js', cwd: path.join(os.homedir(), 'code', 'flaude'), ports: [4498], cpu: 0.4, mem: 80e6, up: 7200, paused: false, count: 1 },
+    { kind: 'program', key: 'p5173', pid: 5173, started: 2, self: false, name: 'vite · webshop', cmd: 'node node_modules/.bin/vite', cwd: path.join(os.homedir(), 'code', 'webshop'), ports: [5173], cpu: 1.2, mem: 210e6, up: 3 * 3600, paused: false, count: 3 },
+    { kind: 'program', key: 'p8000', pid: 8000, started: 3, self: false, name: 'worker.py · reports', cmd: 'python3 worker.py', cwd: path.join(os.homedir(), 'code', 'reports'), ports: [], cpu: 34, mem: 1.4e9, up: 40 * 60, paused: false, count: 1 },
+    { kind: 'program', key: 'p9000', pid: 9000, started: 4, self: false, name: 'http.server · notes', cmd: 'python3 -m http.server 9000', cwd: path.join(os.homedir(), 'code', 'notes'), ports: [9000], cpu: 0, mem: 20e6, up: 2 * 86400, paused: true, count: 1 },
+  ],
+  services: [
+    { kind: 'service', key: 'sbackup.service', unit: 'backup.service', name: 'backup', what: '每晚備份 ~/code', mine: true, active: true, state: 'running', failed: false, pid: 700, up: 5 * 86400, paused: false, cpu: 0, mem: 12e6 },
+    { kind: 'service', key: 'ssync.service', unit: 'sync.service', name: 'sync', what: '同步筆記', mine: true, active: false, state: 'dead', failed: false, pid: 0, up: 0, paused: false, cpu: 0, mem: 0 },
+    { kind: 'service', key: 'swhisper.service', unit: 'whisper.service', name: 'whisper', what: '語音輸入', mine: false, active: true, state: 'running', failed: false, pid: 710, up: 5 * 86400, paused: false, cpu: 0.3, mem: 90e6 },
+  ],
+};
 
 const SESSIONS = [
   { id: '22222222-2222-4222-8222-222222222222', title: '終端機裡開的那場：圖片壓縮', cwd: path.join(os.homedir(), 'code', 'reports'), at: Date.now() - 26 * HOUR, turns: 12, baggage: 68000, level: 'ok', said: '這個 SQL 為什麼跑三秒', reply: '慢在少一個索引。' },

@@ -20,7 +20,7 @@
   <header id="bar">
     <div class="bg" id="bar-left"><nav id="spaces" aria-label="工作區"></nav></div>
     <div class="bg" id="bar-center"><time id="clock"></time><button type="button" id="day-lamp" class="bi" title="今天在場多久、拿到幾個結果。點一下看時間（Alt+H）">今天</button><button type="button" id="behind" class="bi can" title="這一頁還是舊版。按一下或 Alt+R 換成新版，打到一半的字會留著" hidden>新版 · 按一下更新</button></div>
-    <div class="bg" id="bar-right"><span id="marks" aria-label="裝好的"></span><span id="limits" class="bi" hidden></span><button type="button" id="inbox-lamp" class="bi" title="清單（Alt+U）" hidden></button><span id="models"></span><span id="theme"></span></div>
+    <div class="bg" id="bar-right"><span id="marks" aria-label="裝好的"></span><span id="limits" class="bi" hidden></span><button type="button" id="inbox-lamp" class="bi" title="背景在跑的東西（Alt+Shift+U）" hidden></button><span id="models"></span><span id="theme"></span></div>
     <div id="bar-off" hidden></div>
   </header>
   <main id="desk">
@@ -80,6 +80,15 @@
       <div id="fm-top" class="fm-top"></div>
       <div id="fm-rows" role="listbox"></div>
       <span class="cap foot" id="fm-keys"></span>
+    </div>
+  </div>
+  <div id="bg" class="veil" hidden>
+    <div class="sheet" role="dialog" aria-label="背景在跑的東西">
+      <span class="cap" id="bg-cap" role="status">背景</span>
+      <div class="line"><span class="prompt">/</span><input id="bg-find" type="text" spellcheck="false" autocomplete="off" placeholder="找：名字、資料夾、port" aria-label="找背景在跑的東西"></div>
+      <div id="bg-rows" role="listbox"></div>
+      <div id="bg-state" role="status"></div>
+      <span class="cap foot" id="bg-keys"></span>
     </div>
   </div>
   <div id="pick" class="veil" hidden>
@@ -211,6 +220,7 @@
   <script src="/fmface.js"></script>
   <script src="/filesheet.js"></script>
   <script src="/pick.js"></script>
+  <script src="/background.js"></script>
   <script src="/newproject.js"></script>
   <script src="/today.js"></script>
   <script src="/timeface.js"></script>

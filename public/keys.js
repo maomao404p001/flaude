@@ -31,6 +31,8 @@
     if (/^Digit[1-9]$/.test(code)) return { name: shiftKey ? 'send' : 'space', n: Number(code.slice(5)) };
     if (code === 'KeyY' && shiftKey) return { name: 'motion' };
     if (code === 'KeyN' && shiftKey) return { name: 'notify' };
+    // Beside Alt+U (the conversations): with Shift, everything that runs in the background.
+    if (code === 'KeyU' && shiftKey) return { name: 'background' };
     if (code === 'KeyR' && shiftKey) return { name: 'rename-space' };
     if (code === 'KeyG' && shiftKey) return { name: 'carry-new' };
     // Beside Alt+S (送去): with Shift the answer is kept as a file.
@@ -105,6 +107,7 @@
       { keys: 'Alt+Enter', does: '開一格新的聊天' },
       { keys: 'Alt+← ↑ ↓ →', does: '換到旁邊那一格' },
       { keys: 'Alt+U', does: '清單：所有對話，不用打開就能看、能回（Ctrl+K 也可以）' },
+      { keys: 'Alt+Shift+U', does: '背景：在跑的對話、程式、服務，一個一個打開、暫停、停止（點上面那條列的收件匣也可以）' },
       { keys: 'Alt+A', does: '這一格的回覆標為已讀（點格子下面的「未讀」也可以）' },
       { keys: 'Alt+W', does: '關掉這一格，對話留在清單裡' },
       { keys: 'Alt+M', does: '這一格放到最大，再按一次還原' },

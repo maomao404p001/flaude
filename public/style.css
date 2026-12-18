@@ -420,6 +420,28 @@ body.pictured #desk-hint kbd { color: var(--fg); }
 #peek { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 6px 22px 10px calc(22px + 1.7em); outline: none; }
 #say { max-height: 9em; }
 
+/* The 背景 panel (public/background.js): one column, the chosen row carrying its buttons. */
+#bg .sheet { display: flex; flex-direction: column; width: min(820px, 94vw); height: min(640px, 84vh); }
+#bg .line { flex: none; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+#bg-rows { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 0; }
+#bg-rows .none { padding: 18px 16px; color: var(--dim); }
+#bg-rows .rr { color: var(--mid); }
+#bg-rows .row.busy .rr, #bg-rows .row.unread .rr { color: var(--green); }
+#bg-rows .face.plain.live { border-color: var(--green); color: var(--green); }
+#bg-rows .row.paused .rr, #bg-rows .row.paused .face { color: var(--yellow); border-color: var(--yellow); }
+#bg-rows .row.off .rn, #bg-rows .row.off .rr { color: var(--faint); }
+#bg-rows .row.failed .rr { color: var(--red); }
+/* A program that takes a fifth of a core or a gigabyte: its figures say so. */
+#bg-rows .row.heavy .ru { color: var(--yellow); }
+#bg-rows .acts { flex: none; display: flex; gap: 6px; }
+#bg-rows .acts button { padding: 2px 9px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--fg); font: inherit; font-size: calc(12px * var(--z)); cursor: pointer; }
+#bg-rows .acts button:hover { border-color: var(--accent); color: var(--accent); }
+#bg-state { flex: none; min-height: 1.8em; padding: 4px 18px; font-size: calc(12px * var(--z)); color: var(--mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bg-state.ask { color: var(--yellow); font-weight: 600; }
+#bg-state.lost { color: var(--red); }
+#bg-state.sending { color: var(--accent); }
+@media (max-width: 700px) { #bg-rows .acts { display: none; } }
+
 /* The project picker: one column of rows, in the list's own style. */
 #pick .sheet { display: flex; flex-direction: column; width: min(640px, 94vw); height: min(560px, 80vh); }
 #pick .line { flex: none; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
