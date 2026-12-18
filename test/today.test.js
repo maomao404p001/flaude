@@ -81,6 +81,7 @@ test('today: handing a line out starts a conversation in the background that own
   t.reply(t.procs[0], '首頁改好了，還沒上線。\n\n細節：改了三個檔。\n\n要我現在部署嗎？');
   view = t.today.view();
   assert.deepEqual([view.lines[0].state, view.lines[0].rows[0].lead, view.lines[1].state], ['waiting', '首頁改好了，還沒上線。', 'busy']);
+  assert.equal(view.lines[0].rows[0].whole, '首頁改好了，還沒上線。\n\n細節：改了三個檔。\n\n要我現在部署嗎？', 'the whole answer comes with the line, for the chosen row');
   assert.deepEqual(view.events.map((event) => event.type), ['written', 'written', 'handed', 'handed', 'answered']);
   // Claude asking for a permission in the other one is the line waiting on the person, and is in the record once.
   const ask = { type: 'control_request', request_id: 'r1', request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 't1' } };

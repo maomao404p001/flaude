@@ -26,6 +26,8 @@
     + '<div class="tailbox"><button type="button" class="tail" hidden></button></div></div>'
     // The working line: out of the thread, so however far it is scrolled the line stays above the input.
     + '<div class="pulse" role="status" hidden><div class="col"><i class="pd"></i><span class="pw"></span><span class="secs"></span><span class="pk">Esc 停</span></div></div>'
+    // What is out in copies of the project (public/picks.js): here until it is taken, however far its card has scrolled.
+    + '<div class="outbar" hidden><div class="col"></div></div>'
     + '<div class="box"><div class="col">'
     + '<div class="quote" hidden><span class="qt"></span><button class="qd" type="button" title="Esc">不引用</button></div>'
     + '<div class="carry" hidden><span class="ct"></span><button class="cd" type="button" title="Esc">不帶了</button></div>'
@@ -35,7 +37,11 @@
     + '<div class="label"><i class="dot"></i><span class="nm"></span><span class="pl"></span><button type="button" class="ub" title="這個回覆還沒讀。點一下標為已讀（Alt+A）">未讀</button></div>';
 
   const mark = (n) => `[圖${n}]`;
+  // The empty line of a tile that works in a project: the second key, which no button names until something is done.
+  const WORK_LINE = '說點什麼　　Ctrl+Enter 另外在副本裡做';
   const SENT_PICS = 5;
+  // What a long line leaves of the thread above it, in px.
+  const THREAD_LEFT = 56;
 
   /** The first minute: what this is in a sentence, and a few things to try that tick off as they are done. */
   function welcomeHtml(welcome, hasModels) {
@@ -63,7 +69,7 @@
   /**
    * @param {{get:Function, post:Function, onNotice:(message:string)=>void, onFocus:(id:string)=>void, onDid:(step:string)=>void, onDismiss:()=>void}} deps
    */
-  function create(doc, id, { get, post, onNotice, onFocus, onDid, onDismiss, memory, offers = { names: () => Promise.resolve(null), carry: () => {}, fresh: () => {} },
+  function create(doc, id, { get, post, onNotice, onFocus, onDid, onDismiss, memory, offers = { names: () => Promise.resolve(null), carry: () => {}, fresh: () => {}, hand: () => Promise.resolve(), open: () => {} },
     delivery = { can: () => false, send: () => {} }, onCarries = () => {} }) {
     const el = doc.createElement('section');
     el.className = 'tile';
@@ -89,6 +95,11 @@
       onSave: (msg) => saveAnswer(msg),
       onError: onNotice,
     });
+
+    // 交給 cards (public/handcard.js): a job for another project, one press away.
+    const hands = root.FlaudeHandCard.create(q('.thread'), { textAt: answers.textAt, names: offers.names,
+      onGo: (card) => offers.hand({ id, ...card }), onOpen: (other) => offers.open(other) });
+    const decorate = () => { answers.decorate(); hands.draw(); };
 
     /** 存檔: the answer into a markdown file of its own; a second press says where it is. */
     async function saveAnswer(msg) {
@@ -150,7 +161,7 @@
     /** The empty line says what Enter would do when that is not the usual thing. */
     function drawPlaceholder() {
       const lost = lostSentence();
-      const words = work.placeholder() || picks.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : summary && summary.hint ? `${summary.hint}　　Tab 帶入` : '說點什麼');
+      const words = work.placeholder() || picks.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : summary && summary.hint ? `${summary.hint}　　Tab 帶入` : summary && !summary.chat ? WORK_LINE : '說點什麼');
       if (input.placeholder !== words) input.placeholder = words;
     }
 
@@ -216,13 +227,13 @@
       folds.apply(all, Boolean(summary) && summary.mode !== 'idle', force);
       // What the turn says last is its answer, drawn as a card (public/answer.js).
       root.FlaudeAnswer.mark(q('.thread'), root.FlaudeAnswer.answersOf(all));
-      answers.decorate();
+      decorate();
       follow.settle();
     }
 
     function drawItem(itemId) {
       list.draw(items[itemId], summary ? summary.era : 0);
-      answers.decorate();
+      decorate();
       follow.settle();
     }
 
@@ -239,6 +250,7 @@
       summary = next;
       if (eraChanged) list.setEra(next.era);
       answers.fromServer(next.blockEdits, next.saved);
+      hands.fromServer(next.handed);
       drawChrome();
       drawOffer();
       drawLine();
@@ -288,16 +300,28 @@
       if (!frame) frame = requestAnimationFrame(flush);
     }
 
+    /**
+     * The line grows with what is typed and the thread gives way, so all of it is in sight: only a text taller than
+     * the tile scrolls, and the line never reaches past the tile. Measuring must not move what either is scrolled to.
+     */
     function fit() {
+      const at = { line: input.scrollTop, thread: scroller.scrollTop };
       input.style.height = 'auto';
-      input.style.height = `${Math.min(input.scrollHeight, Math.max(120, el.clientHeight * 0.4))}px`;
+      const room = scroller.clientHeight + input.clientHeight;
+      input.style.height = `${Math.min(input.scrollHeight, Math.max(input.clientHeight, room - Math.min(THREAD_LEFT, room * 0.15)))}px`;
+      input.scrollTop = at.line;
+      scroller.scrollTop = at.thread;
     }
+
+    /** Something above the line came or went (a quote, pictures), or the tile changed size: a line with text in it is measured again. */
+    const refit = () => { if (input.value) fit(); };
 
     /** @param {null|{text:string, source:string}} next the passage being asked about, selected in this thread or in a side column (public/askabout.js) */
     function setQuote(next, quiet = false) {
       quote = next;
       q('.quote').hidden = !quote;
       q('.qt').textContent = quote ? (quote.source ? `${quote.source}：` : '') + (root.FlaudePreview ? root.FlaudePreview.plain(quote.text) : quote.text) : '';
+      refit();
       if (quote && !quiet) input.focus();
     }
 
@@ -309,6 +333,7 @@
       carrying = chosen && chosen.length ? chosen.slice() : null;
       q('.carry').hidden = !carrying;
       q('.ct').textContent = carrying ? `帶 ${carrying.map((one) => one.name).join('、')} 的看法給 Claude　Enter 送出，也可以先加一句` : '';
+      refit();
       if (carrying) input.focus();
     }
 
@@ -327,6 +352,7 @@
         chip.append(img, name);
         holder.appendChild(chip);
       });
+      refit();
     }
 
     function setPics(next) {
@@ -475,6 +501,46 @@
       sending = false;
     }
 
+    // Copies being made for ideas, and whether one of them failed since none was: what went wrong stays to be read.
+    let ideas = { n: 0, failed: false };
+
+    /**
+     * Ctrl+Enter: the line is done in a copy of the project now (public/picks.js), beside whatever this tile is doing.
+     * The line is free at once for the next idea, or for a sentence here: a copy can take seconds to make.
+     */
+    async function sendIdea() {
+      const typed = input.value;
+      if (!typed.trim()) { picks.take(); return; }
+      const { text, used } = outgoing(typed);
+      if (used.some((pic) => !pic.data)) { onNotice('圖片還在讀，再按一次 Ctrl+Enter'); return; }
+      recall.record(typed);
+      sentPics = root.FlaudeRecall.keepPics(sentPics, typed, used.map(bare), SENT_PICS);
+      draftPics = null;
+      const heldPics = pics;
+      const heldQuote = quote;
+      input.value = '';
+      pics = [];
+      drawPics();
+      setQuote(null);
+      fit();
+      drawLine();
+      ideas = { n: ideas.n + 1, failed: ideas.n > 0 && ideas.failed };
+      if (!ideas.failed) onNotice('正在開副本…');
+      try {
+        await post('/api/tries/idea', { id, text: heldQuote ? `${text}\n\n說的是這一段：\n${heldQuote.text}` : text,
+          ...(used.length ? { images: used.map(({ type, data }) => ({ type, data })) } : {}) });
+        heldPics.forEach((pic) => URL.revokeObjectURL(pic.url));
+        ideas = { ...ideas, n: ideas.n - 1 };
+        if (ideas.n === 0 && !ideas.failed) onNotice('');
+      } catch (err) {
+        ideas = { n: ideas.n - 1, failed: true };
+        // Put back what was typed, unless something new stands there meanwhile: then ↑ has it.
+        const free = !input.value && !quote && pics.length === 0;
+        onNotice(free ? err.message : `${err.message}（沒開成的那句，輸入列空著時按 ↑ 叫回）`);
+        if (free) { input.value = typed; pics = heldPics; drawPics(); setQuote(heldQuote); fit(); drawLine(); }
+      }
+    }
+
     /** Tab on an empty line takes what claude guessed comes next; it stands there to be changed, Enter sends it. */
     function takeHint(event) {
       const plain = event.key === 'Tab' && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing;
@@ -486,6 +552,9 @@
 
     function onKey(event) {
       if (takeHint(event)) { event.preventDefault(); return; }
+      if (root.FlaudePicks.isShip(event)) { event.preventDefault(); picks.ship(); return; }
+      const idea = root.FlaudePicks.ideaKey(event);
+      if (idea) { event.preventDefault(); if (idea === 'go') sendIdea(); return; }
       if (work.onKey(event) || picks.onKey(event) || acts.onKey(event)) { event.preventDefault(); return; }
       // ↑ ↓ bring back what was typed (public/recall.js); the menus above had the arrows first.
       if (recall.onKey(event)) { event.preventDefault(); return; }
@@ -510,8 +579,10 @@
     function onClick(event) {
       if (work.onClick(event)) return;
       if (answers.onClick(event)) return;
+      if (hands.onClick(event)) return;
       const reportButton = event.target.closest('.offer.rep.live');
       if (reportButton) { offers.report(reportButton.dataset.say); return; }
+      if (event.target.closest('.outs')) { doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', altKey: true, bubbles: true, cancelable: true })); return; }
       if (event.target.closest('.offer.live.new')) { offers.fresh(id); return; }
       if (event.target.closest('.offer.live')) { offers.carry(id); return; }
       if (event.target.closest('.ub')) { post('/api/read', { id }).catch((err) => onNotice(err.message)); input.focus(); }
@@ -530,6 +601,7 @@
       el.style.width = `${rect.w}px`;
       el.style.height = `${rect.h}px`;
       el.classList.toggle('small', rect.w < SMALL);
+      if (!rect.hidden) refit();
       // A column slid off the screen keeps its place in the row; it is only out of sight and out of reach.
       el.classList.toggle('off', Boolean(rect.off));
       // Back in the page, every rise, tick and landing in it would play again (public/still.js): it stands as it was left.
@@ -539,7 +611,7 @@
     input.addEventListener('keydown', onKey);
     const work = root.FlaudeTileWork.create(doc, { box: q('.box .col'), input, id, get, post, onNotice, fit, plain: () => pics.length === 0 && !quote,
       summary: () => summary, items: () => order.map((key) => items[key]), redraw: (ask) => drawItem(ask.id) });
-    const picks = root.FlaudePicks.create({ el, bar: q('.trybar'), input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
+    const picks = root.FlaudePicks.create({ el, bar: q('.trybar'), out: q('.outbar'), input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
     const acts = root.FlaudeActCard.create({ el, input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
     input.addEventListener('input', () => { fit(); drawLine(); setPics(pics.filter((pic) => input.value.includes(mark(pic.n)))); work.onInput(); recall.onInput(); draftPics = null; });
     input.addEventListener('paste', onPaste);
@@ -565,7 +637,7 @@
       /** Alt+Shift+S: the newest answer kept as a file. */
       saveLatest: () => { const last = answers.latest(); if (last.card) saveAnswer(last.card); else onNotice('這一格還沒有回答可以存'); },
       outline: (msg, i) => answers.outline(msg, i),
-      redecorate: () => answers.decorate(),
+      redecorate: () => decorate(),
       noteSent: (card, text, bad) => answers.noteSent(card, text, bad),
       focus: () => { if (doc.activeElement !== input) input.focus({ preventScroll: true }); },
       summary: () => summary,

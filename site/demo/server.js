@@ -32,6 +32,7 @@
   const { createDayRoutes } = need('dayroutes');
   const { createTimeRoutes } = need('timeroutes');
   const http = need('http');
+  const handcard = need('handcard');
 
   /** A Claude that answers from the seed, streamed a few characters at a time. */
   function cannedClaude({ onRow }) {
@@ -155,6 +156,14 @@
     },
     '/api/wallpaper': async () => bad(400, '示範站沒有地方放自己的桌布，裝起來就可以'),
     '/api/theme/copy': async () => bad(400, '示範站沒有地方放自己的配色，裝起來就可以'),
+    '/api/handcard': async (body) => {
+      const card = handcard.checkHandCard(body);
+      const row = typeof body.cwd === 'string' ? { cwd: body.cwd.trim() } : { cwd: handcard.oneProject(seed.projects, String(body.project)) };
+      if (!card.ok || !http.isConvId(body.id)) return bad(400, card.error || '對話代號不對');
+      if (!row || !row.cwd) return { status: 409, data: { error: '這個名字不在專案清單裡，請從清單選', unknown: true } };
+      const made = workspace.handCard({ ...card.value, id: body.id, cwd: row.cwd });
+      return made.error ? bad(409, made.error) : ok({ id: made.id });
+    },
     '/api/handoff': async (body) => {
       if (!http.isConvId(body.id)) return bad(400, '對話代號不對');
       // As lib/http.js checkCarry: with no folder it is work to a chat, or a chat back to its work.

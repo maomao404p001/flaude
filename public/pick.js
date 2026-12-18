@@ -76,16 +76,16 @@
 
     /**
      * @param {{title:string, onPick:(cwd:string, row:object)=>void, back?:object|null}} what the words on the frame, what to do
-     *   with the folder chosen, and the work conversation offered first when a chat goes back to where it came from
+     *   with the folder chosen, the work conversation offered first when a chat goes back to where it came from, and what stands in the line to begin with
      */
-    async function open({ title, onPick: then, back: first = null, fresh: onFresh = null, carry = true }) {
+    async function open({ title, onPick: then, back: first = null, fresh: onFresh = null, carry = true, typed = '' }) {
       onPick = then;
       carrying = carry;
       back = first;
       fresh = onFresh;
       $('pick-cap').textContent = title;
       $('pick').hidden = false;
-      find.value = '';
+      find.value = typed;
       at = startAt();
       draw();
       find.focus();
@@ -97,6 +97,7 @@
       // Nothing moved yet: the row Enter alone means (the way back, else the latest project), not 開新的….
       at = (back || fresh) && at <= startAt() ? startAt() : keepAt(rowsNow(), chosen, at);
       draw();
+      if (typed) checkTyped();
     }
 
     /** A typed folder is asked about once typing rests; its row then says whether it is there. */

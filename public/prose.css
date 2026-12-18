@@ -65,7 +65,9 @@
 .msg.text.answer .blk code { background: color-mix(in srgb, var(--fg) 9%, transparent); }
 .msg.text.answer pre, .msg.text.answer pre code { background: var(--bg); }
 /* 存檔 on the card (public/blockedit.js): quiet in its bottom corner until the card is pointed at. */
-.msg.text.answer { position: relative; }
+.msg.text.answer { position: relative; box-shadow: var(--lift); }
+/* What lifts a box a little off the page: a close edge and a wide soft shade, both from the theme's ink. */
+:root { --lift: 0 1px 2px color-mix(in srgb, var(--fg) 7%, transparent), 0 6px 18px -8px color-mix(in srgb, var(--fg) 22%, transparent); }
 .asv { position: absolute; right: 10px; bottom: 4px; padding: 0 6px; font-size: calc(12px * var(--z)); line-height: 1.8; color: var(--dim); opacity: 0; transition: opacity var(--t-fast) var(--ease-out); }
 .msg.text.answer:hover > .asv, .asv:focus-visible { opacity: 1; }
 .asv:hover { color: var(--accent); }
@@ -119,8 +121,15 @@
 .tool[open] summary::before { content: "▾"; }
 .tool summary:hover { color: var(--mid); }
 .tool .tn { flex: none; color: var(--mid); }
+/* The name of a tool in the colour of its kind (public/view.js kindOf), on a faint chip of the same colour. */
+.tool .tn[class*="k-"] { --k: var(--accent); padding: 0 .5em; border-radius: 4px; color: var(--k); font-weight: 600; background: color-mix(in srgb, var(--k) 12%, transparent); }
+.tool .tn.k-run { --k: color-mix(in srgb, var(--yellow) 85%, var(--fg)); }
+.tool .tn.k-read { --k: color-mix(in srgb, #3b82f6 72%, var(--fg)); }
+.tool .tn.k-edit { --k: color-mix(in srgb, var(--green) 85%, var(--fg)); }
+.tool .tn.k-agent { --k: color-mix(in srgb, #8b5cf6 78%, var(--fg)); }
+.tool .tn.k-web { --k: color-mix(in srgb, #0891b2 78%, var(--fg)); }
 .tool .ts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tool.bad .tn { color: var(--red); }
+.tool.bad .tn, .tool.bad .tn[class*="k-"] { --k: var(--red); color: var(--red); }
 .tool pre { margin: 4px 0 10px; max-height: 280px; font-size: calc(11.5px * var(--z)); }
 .msg.toolrow + .msg.text { margin-top: .8em; }
 .msg.text + .msg.toolrow { margin-top: .4em; }
@@ -236,7 +245,7 @@ th { font-weight: 500; color: var(--dim); white-space: nowrap; }
    page and a little cooler, worked out from the theme's colours. Never a coloured left edge. */
 .msg.toolrow > pre.to, .tool > pre.tr { --out: color-mix(in srgb, var(--fg) 5%, var(--bg));
   margin: 3px 0 10px; padding: 7px 11px; max-height: 280px; overflow: auto; font-size: calc(11.5px * var(--z)); line-height: 1.5; color: var(--mid);
-  background: color-mix(in srgb, #4b7bd0 5%, var(--out)); border: 1px solid color-mix(in srgb, #4b7bd0 8%, var(--line)); border-radius: 5px; }
+  background: color-mix(in srgb, #4b7bd0 5%, var(--out)); border: 1px solid color-mix(in srgb, #4b7bd0 8%, var(--line)); border-radius: 5px; box-shadow: var(--lift); }
 .msg.toolrow > pre.to { white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.toolrow > pre.to.bad, .tool > pre.tr.bad { color: var(--red); }
 .msg.toolrow > pre.to .more { color: var(--dim); }
@@ -295,6 +304,27 @@ pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
 .offer.live kbd { color: var(--dim); }
 .offer.live:hover { background: color-mix(in srgb, var(--tc, var(--accent)) 12%, transparent); }
 
+/* 交給 (public/handcard.js): a job for another project. Where it goes, its words (read as text: long lines turn), the button. */
+.b-hand { border: 1px solid var(--tc, var(--accent)); border-radius: 4px; background: var(--bg); }
+.thread .b-hand { width: auto; max-width: var(--measure); }
+.b-hand .hh { padding: .5em 14px 0; font-size: calc(12.5px * var(--z)); color: var(--dim); }
+.b-hand .hh b { color: var(--tc, var(--accent)); font-weight: 600; }
+.b-hand .hp { margin-left: .5em; color: var(--faint); overflow-wrap: anywhere; }
+.b-hand > pre { border: 0; background: none; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.b-hand .hf { display: none; padding: 0 14px 11px; }
+.tile .thread .b-hand .hf { display: flex; justify-content: flex-end; }
+.b-hand.editing { display: flex; flex-direction: column; }
+.b-hand.editing > .barea { width: auto; margin: .5em 14px; }
+.b-hand.editing > .hf { order: 2; }
+.hgo { padding: 3px 12px; font: inherit; font-size: calc(13px * var(--z)); color: var(--bg); background: var(--tc, var(--accent)); border: 1px solid var(--tc, var(--accent)); border-radius: 3px; cursor: pointer; }
+.hgo:hover { filter: brightness(1.1); }
+.hgo:disabled { opacity: .6; cursor: default; }
+.hgo[data-kind="work"], .hgo[data-kind="done"], .hgo[data-kind="ask"], .hgo[data-kind="stuck"] { background: none; }
+.hgo[data-kind="work"] { color: var(--mid); border-color: var(--faint); }
+.hgo[data-kind="done"] { color: var(--green); border-color: var(--green); }
+.hgo[data-kind="ask"] { color: var(--ask); border-color: var(--ask); }
+.hgo[data-kind="stuck"] { color: var(--red); border-color: var(--red); }
+
 /* The Html tool (public/htmlframe.js): the frame under its tool line, live only near the screen, and one quiet line. */
 .hbox { margin: 4px 0 10px 1.2em; max-width: calc(100% - 1.2em); }
 .hframe { position: relative; max-width: 100%; border: 1px solid var(--faint); background: #fff; overflow: hidden; }
@@ -309,17 +339,31 @@ pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
 /* A render Claude is waiting on runs here: laid out at its size, on the screen so it is not slowed, unseen. */
 .hdock { position: fixed; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: -1; }
 .hdock iframe { border: 0; background: #fff; }
-.hbig { position: fixed; inset: 4vh 4vw; z-index: 50; background: #fff; border: 1px solid var(--faint); box-shadow: 0 12px 48px rgba(0, 0, 0, .35); }
-.hbig iframe { width: 100%; height: 100%; border: 0; }
+.hbig { position: fixed; inset: 4vh 4vw; z-index: 50; display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid var(--faint); border-radius: 10px; box-shadow: 0 12px 48px rgba(0, 0, 0, .35); }
+.hbig iframe { flex: 1; width: 100%; min-height: 0; border: 0; }
+/* The top of a browser window (public/htmlframe.js chromeHtml): three dots, the address in a rounded field, 關掉 at its end. */
+.bchrome { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); border-bottom: 1px solid var(--line); }
+.bdots { flex: none; display: flex; gap: 6px; }
+.bdots i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+.bdots i:nth-child(2) { background: #febc2e; }
+.bdots i:nth-child(3) { background: #28c840; }
+.burl { flex: 1; min-width: 0; padding: 3px 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-radius: 999px; background: var(--bg); color: var(--mid); font-size: calc(12px * var(--z)); }
+.bchrome .hx { position: static; flex: none; border-radius: 6px; }
+/* On a thumbnail: only the dots, small. */
+.bchrome.mini { gap: 0; padding: 4px 6px; }
+.bchrome.mini .bdots { gap: 3px; }
+.bchrome.mini .bdots i { width: 5px; height: 5px; }
 /* A Look (public/htmlframe.js): its screenshots side by side, each the height of a short page, whole when clicked. */
 .lshots { display: flex; gap: 8px; align-items: flex-start; overflow-x: auto; max-width: 100%; }
-.lshot { flex: none; padding: 0; border: 1px solid var(--faint); background: none; cursor: zoom-in; }
+.lshot { flex: none; display: flex; flex-direction: column; padding: 0; overflow: hidden; border: 1px solid var(--faint); border-radius: 6px; background: none; cursor: zoom-in; box-shadow: var(--lift); }
 .lshot img { display: block; height: auto; max-height: 280px; max-width: 360px; }
 .lbox .hread a { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .lbox .hread span { flex: none; }
-.hbig.lbig { overflow: auto; background: var(--bg); text-align: center; }
+/* The picture scrolls inside; the box does not, so its close button stays in the corner. */
+.hbig.lbig { background: var(--bg); }
+.hbig .lscroll { flex: 1; min-height: 0; overflow: auto; text-align: center; }
 .hbig.lbig img { display: inline-block; max-width: 100%; }
-.hbig .hx { position: absolute; top: 6px; right: 6px; font: inherit; color: var(--fg); background: var(--bg, #fff); border: 1px solid var(--faint); padding: 2px 10px; cursor: pointer; }
+.hbig .hx { position: absolute; z-index: 1; top: 6px; right: 22px; font: inherit; color: var(--fg); background: var(--bg, #fff); border: 1px solid var(--faint); padding: 2px 10px; cursor: pointer; }
 
 /* A test run drawn (public/testbar.js): cells in the palette's green, red and a quiet grey; a fresh one fills in
    from the left, and one that went from red to all green gets a single wash of green along it. */
@@ -395,6 +439,7 @@ pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
 .pik:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 5%, transparent); }
 .pik:disabled { cursor: default; color: var(--dim); }
 .pik > b { flex: none; color: var(--dim); font-weight: 400; }
+.pks.one .pik > b { display: none; }
 .pik .pikb { flex: none; color: var(--dim); white-space: pre; }
 .pik .pikb::before { content: "[ ]"; }
 .pik[aria-pressed="true"] .pikb { color: var(--green); }

@@ -46,6 +46,12 @@ test('lean arguments are added only when asked for, and the work arguments stay 
   assert.ok(!lean.includes('--bare') && !lean.includes('--model'));
 });
 
+test('another model is named only when asked for, and only a model name is taken', () => {
+  assert.deepEqual(claudeArgs({ resume: ID, model: 'opus' }), BASE_ARGS.concat(['--model', 'opus', '--resume', ID]));
+  assert.deepEqual(claudeArgs({ resume: ID, model: 'claude-opus-5-5[1m]' }).slice(-4), ['--model', 'claude-opus-5-5[1m]', '--resume', ID]);
+  ['opus & calc', '--bare', 'a', 'x"y'].forEach((model) => assert.throws(() => claudeArgs({ resume: ID, model }), /model/, model));
+});
+
 test('a new Flaude starts in chat: claude runs lean, in the chat folder, not in the home folder', () => {
   const t = setup();
   assert.equal(t.conv.snapshot().state.chat, true);

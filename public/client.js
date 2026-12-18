@@ -86,6 +86,7 @@
   const projectNames = () => (Date.now() - named.at < 60000 ? Promise.resolve(named.names)
     : get('/api/projects').then((found) => { named = { at: Date.now(), names: found.projects.filter((row) => !row.home).map((row) => row.name.toLowerCase()) }; return named.names; }));
   const offers = { names: projectNames, // The press that reached the button focused its tile first (mousedown), so it is Alt+G there.
+    hand: (card) => handCard(card), open: (id) => post('/api/open', { id }).catch((err) => help.setNotice(err.message)),
     carry: () => carry(), fresh: () => carryNew(), report: (say) => report.open('', say) };
   // 送去 from a card's button; the installed things are known once `kit` below has its view.
   const delivery = { can: () => kit.receivers().length > 0, send: (source) => kit.sendFrom(source) };
@@ -213,6 +214,9 @@
   }
   // The lamp says how much runs in the background: pressed, it shows all of it.
   document.getElementById('inbox-lamp').addEventListener('click', () => perform({ name: 'background' }));
+  // The font and the colours, from the bar at any time: the same as Alt+Y and Alt+T.
+  document.getElementById('type-mark').addEventListener('click', () => perform({ name: 'type' }));
+  document.getElementById('theme').addEventListener('click', () => perform({ name: 'themes' }));
 
   /** News of work that ended, on the page's own quiet line. Desktop notices are public/notify.js's, one a tile. */
   function announce(words) {
@@ -366,6 +370,16 @@
     help.close();
     type.close();
     newProject.open(summary, { done: () => { help.setNotice(''); did('work'); } }, answerOf(tile));
+  }
+
+  /** A 交給 card pressed (public/handcard.js): its words go to work in the project it names; one not known here is picked. */
+  function handCard({ pick: choose, name, path, ...card }) {
+    const send = (where) => post('/api/handcard', { ...card, ...where, typed: true }).then(() => help.setNotice(''));
+    const failed = (err) => help.setNotice(err.message);
+    // A name several folders have, or a path not on the list: the picker opens on it.
+    const picking = (typed = '') => pick.open({ title: '這件事交給哪個專案', typed, onPick: (cwd) => { send({ cwd }).catch(failed); } });
+    if (choose) return picking();
+    return send({ project: path || name }).catch((err) => (err.unknown ? picking(path || name) : failed(err)));
   }
 
   /** The newest answer of a tile, for the name 開新專案 offers. */

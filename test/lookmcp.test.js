@@ -64,7 +64,7 @@ test('htmlframe: a Look line shows its screenshots to click and enlarge, the add
   const { boxHtml } = require('../public/htmlframe.js');
   const id = 'a'.repeat(48);
   const done = boxHtml({ look: true, url: 'http://localhost:5173/?q="x"', shots: [{ id, width: 390 }, { id: 'nope', width: 1 }], read: { errors: 0, line: '390×900 · 1 個版面問題' } });
-  assert.match(done, new RegExp(`<button type="button" class="lshot" data-shot="${id}"[^>]*><img src="/look/${id}"`));
+  assert.match(done, new RegExp(`<button type="button" class="lshot" data-shot="${id}"[^>]*><span class="bchrome mini">.*?</span></span><img src="/look/${id}"`));
   assert.strictEqual((done.match(/class="lshot"/g) || []).length, 1);
   assert.match(done, /<a href="http:\/\/localhost:5173\/\?q=&quot;x&quot;" target="_blank" rel="noopener noreferrer">/);
   assert.match(done, /390×900 · 1 個版面問題/);

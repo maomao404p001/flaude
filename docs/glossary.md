@@ -10,6 +10,9 @@ or it has the keyboard's focus.
 - **帶去做事 (Alt+G).** Takes a chat's conclusion into a project. Only a short hand-off goes across, not the whole talk,
   so the new tile starts light. In a work tile, Alt+G does the opposite: it opens a chat beside it to talk the
   direction over.
+- **交給 (a card in an answer).** A job Claude found that belongs to another project, written so that it stands on its
+  own. 在 webshop 開工 opens a tile there with exactly those words as its first sentence; afterwards the same button
+  says how that goes (在做, 等你回答, 做完了, 停住了) and leads to it.
 - **開新專案.** A new empty folder, named by you, with work started in it. It is made under the folder most of your
   projects are in, or under `~/projects` on a machine that has none yet.
 - **回合 (turn).** You say one thing and Claude finishes once: that is one turn.

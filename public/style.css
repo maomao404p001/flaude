@@ -171,9 +171,50 @@ body.pictured #bar, body.pictured #foot { background: color-mix(in srgb, var(--d
 .pulse .col { display: flex; align-items: baseline; gap: .8em; padding-right: max(20px, 100% - (20px + 1.7 * 14px * var(--z) + var(--measure))); }
 .pulse .pd { flex: none; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--tc); }
 .pulse .pw { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The line under a tile at work: tinted, faintly, in the tile's own colour. */
+.pulse { background: color-mix(in srgb, var(--tc) 7%, transparent); }
+.pulse.asking { background: color-mix(in srgb, var(--ask) 8%, transparent); }
+/* A commit's hash in what a tool printed (public/toolout.js): each its own colour. */
+/* In what a tool printed (public/toolout.js), in the theme's own colours: a path, and HTML as it was printed. */
+.pth { color: color-mix(in srgb, var(--accent) 80%, var(--fg)); }
+.pth.fl { cursor: pointer; text-decoration: underline dotted color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; }
+.pth.fl:hover { color: var(--accent); text-decoration-style: solid; }
+.mt { color: var(--dim); }
+.mtn { color: color-mix(in srgb, var(--red) 75%, var(--fg)); }
+.mta { color: color-mix(in srgb, var(--yellow) 80%, var(--fg)); }
+.mts { color: color-mix(in srgb, var(--green) 80%, var(--fg)); }
+.hsh { font-weight: 500; }
+.hsh.h0 { color: color-mix(in oklch, oklch(62% .16 10) 78%, var(--fg)); }
+.hsh.h1 { color: color-mix(in oklch, oklch(62% .16 33) 78%, var(--fg)); }
+.hsh.h2 { color: color-mix(in oklch, oklch(62% .16 55) 78%, var(--fg)); }
+.hsh.h3 { color: color-mix(in oklch, oklch(62% .16 78) 78%, var(--fg)); }
+.hsh.h4 { color: color-mix(in oklch, oklch(62% .16 100) 78%, var(--fg)); }
+.hsh.h5 { color: color-mix(in oklch, oklch(62% .16 123) 78%, var(--fg)); }
+.hsh.h6 { color: color-mix(in oklch, oklch(62% .16 145) 78%, var(--fg)); }
+.hsh.h7 { color: color-mix(in oklch, oklch(62% .16 168) 78%, var(--fg)); }
+.hsh.h8 { color: color-mix(in oklch, oklch(62% .16 190) 78%, var(--fg)); }
+.hsh.h9 { color: color-mix(in oklch, oklch(62% .16 213) 78%, var(--fg)); }
+.hsh.h10 { color: color-mix(in oklch, oklch(62% .16 235) 78%, var(--fg)); }
+.hsh.h11 { color: color-mix(in oklch, oklch(62% .16 258) 78%, var(--fg)); }
+.hsh.h12 { color: color-mix(in oklch, oklch(62% .16 280) 78%, var(--fg)); }
+.hsh.h13 { color: color-mix(in oklch, oklch(62% .16 303) 78%, var(--fg)); }
+.hsh.h14 { color: color-mix(in oklch, oklch(62% .16 325) 78%, var(--fg)); }
+.hsh.h15 { color: color-mix(in oklch, oklch(62% .16 348) 78%, var(--fg)); }
 .pulse .pk { flex: none; margin-left: auto; color: var(--dim); font-size: calc(11.5px * var(--z)); }
 .pulse.asking, .pulse.asking .pd { color: var(--ask); }
 .pulse.asking .pd { background: var(--ask); }
+.outbar { flex: none; border-top: 1px solid var(--line); font-size: calc(12.5px * var(--z)); }
+.outbar .col { display: flex; align-items: baseline; gap: 1.2em; }
+.outs { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 1em; padding: .4em 0; color: var(--mid); font: inherit; text-align: left; cursor: pointer; }
+.outs b { flex: none; color: var(--tc); font-weight: 600; }
+.outs b.ready { color: var(--green); }
+.outs .ow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dim); }
+.outbar kbd { flex: none; color: var(--dim); font: inherit; }
+.outk { flex: none; padding: .1em .7em; border: 1px solid var(--green); border-radius: 4px; color: var(--green); font: inherit; font-weight: 600; cursor: pointer; }
+.outk.ship { border-color: var(--tc); color: var(--tc); }
+.outk kbd { margin-left: .4em; font-weight: 400; }
+.outk:hover { background: color-mix(in srgb, var(--green) 12%, transparent); }
+.outs:hover .ow { color: var(--fg); }
 .pulse .secs, .state .secs { color: var(--dim); font-variant-numeric: tabular-nums; }
 /* The words give way, never the seconds. */
 .pulse .secs { flex: none; white-space: nowrap; }
@@ -676,6 +717,12 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .dl .dk { flex: none; width: 1.3em; color: var(--accent); font-weight: 700; line-height: 1.5; text-align: center; }
 .dl .rn { color: var(--fg); white-space: normal; }
 .dl .ru { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 2px; line-height: 1.55; }
+/* The chosen row's answer, whole and as written; a long one scrolls in its own box (PgUp PgDn). */
+.dl .ru.whole { display: block; max-height: 46vh; overflow-y: auto; margin-top: 5px; padding-right: 8px; color: var(--mid); overscroll-behavior: contain; }
+.dl .ru.whole > :first-child { margin-top: 0; color: var(--fg); }
+.dl .ru.whole > :last-child { margin-bottom: 0; }
+.dl .ru.whole img { max-width: 100%; }
+.dl .ru.whole .btl, .dl .ru.whole .hf { display: none; }
 .dl .df { margin-left: .8em; color: var(--faint); font-size: calc(11.5px * var(--z)); }
 .dl .dh { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; color: var(--faint); font-size: calc(11.5px * var(--z)); }
 .dl .rr { flex-direction: column; align-items: flex-end; gap: 2px; max-width: 14em; padding-top: 2px; color: var(--dim); }
@@ -769,6 +816,14 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
 .filet .fdir { color: var(--dim); font-weight: 400; }
 .filet .th .fcopy { pointer-events: auto; cursor: pointer; color: var(--dim); }
 .filet .th .fcopy:hover { color: var(--fg); }
+/* A markdown file's other way of being seen, said on the header: 編輯 or 看排版 (Ctrl+Shift+V). */
+.filet .th .fflip { pointer-events: auto; cursor: pointer; color: var(--accent); margin-right: 1.1em; }
+.filet .th .fflip:hover { text-decoration: underline; text-underline-offset: 3px; }
+/* Asking about the file, under it: the conversation tile's line, sent to the conversation beside. */
+.filet .fask { margin: .4em 20px 0; }
+.filet .th .fflip { margin-left: .8em; }
+.filet .fask .prompt { color: var(--faint); }
+.filet.focused .fask .prompt { color: var(--accent); }
 .filet.dirty .th .st { color: var(--yellow); }
 .filet .fbody { position: relative; flex: 1; min-height: 0; overflow: hidden; margin-top: .9em; }
 .filet .fedit { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }

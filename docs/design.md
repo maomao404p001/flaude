@@ -351,6 +351,16 @@ it and enjoy it." The answer is in the product, not in a manual.
   chat ends its hand-off with it. Nothing goes without the click or the key. Measured once: asked to add a
   line to a project's README, the chat answered two sentences ending `帶去做事：offer-probe`, and one click
   opened the work tile there with the hand-off, which made the change.
+- **交給: a job for another project, from work (2026-12-17).** A work conversation is started with a short fixed
+  prompt (`lib/work-prompt.md`, no project names in it, so it is the same bytes every time): what belongs to another
+  project is written as a block fenced with four backticks and opened `交給：webshop`. `public/md.js` draws it as a
+  card (a block like any other: copied, edited, sent), `public/handcard.js` is its button. Pressed
+  (`POST /api/handcard` `{ id, msg, i, text, project | cwd, typed }`), a tile opens beside it in that project with
+  the card's words, as edited, as its first sentence: nothing is asked of the Claude that wrote it, and the focus
+  stays. The button then says how that conversation goes and opens it. `lib/handcard.js` keeps which card went where
+  in the record of the conversation that wrote it (`handed` in its summary), so one card opens one conversation.
+  Claude writes the project's whole path when it knows it, shown small on the card: folders of one name are common.
+  A project not named or not known here, or a name several folders have, opens the picker, on that name. On the phone the card is shown without its button.
 - **開新的: or a project that does not exist yet (2026-12-14).** Beside that button, always, is a second one,
   `開新的  Alt+Shift+G`, also as the first row `開新的…` of the Alt+G picker (Enter alone there still goes to the
   row after it, as before). No guess marking, no 換一個, and the chat prompt is as it was. It opens a sheet in
@@ -2218,6 +2228,19 @@ is done by a fresh conversation in a git worktree of its own under `<data>/tries
   again. On a detached HEAD the changes go in without a commit. A stray `nul` file is left out. A copy has no copies.
 - A test result is shown only while it still says how things stand: a red run with a command after it is not told.
   Seen live: the red before the green was reported as a failure.
+
+**An idea, Ctrl+Enter** (2026-12-17). Ideas for one project come one by one while a tile is at work on the last.
+A typed line sent with Ctrl+Enter goes past the list: it begins in a copy at once (`POST /api/tries/idea`), pictures and
+a quote with it, and a card in the thread follows it. The tile's own Claude is not told and its round goes on. The copy's
+Claude has not seen the talk, so the sentence must say the whole of it. Copies are made one after another.
+Its card scrolls away with the thread, so what is out (at work, or waiting to be taken) is also one line above the
+input until it is taken or dropped; such a card does not fall off a long thread either. It is taken there, with the
+button or Ctrl+Enter on an empty line. 收下 is said once: when the project changed in the same place, the copy's
+conversation brings both together and the result goes in by itself, if the merge is really in the copy and no test run
+says red; else it waits for the person again.
+The commit is titled by the Claude that did the work (the last line of its answer), not by the sentence as it was said.
+**上線** (Ctrl+Shift+Enter, or the button) stands there while what was taken is not pushed: the tile's own conversation is
+asked to push, deploy the way the project does it and look at the site. A project with no upstream never shows it.
 
 **Not done.** No limit on how many run at once (six ticked are six conversations). Taking two that touch each other is
 tested with a stand-in Claude only. The phone shows the list without being able to tick it.

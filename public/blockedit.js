@@ -201,7 +201,7 @@
       decorate();
     }
 
-    return { decorate, onClick, latest, outline, fromServer, noteSent, isEditing: () => Boolean(editing) };
+    return { decorate, onClick, textAt: currentText, latest, outline, fromServer, noteSent, isEditing: () => Boolean(editing) };
   }
 
   return { create, editKey, textFor, noteHtml, blockLabel, originalOf, BLOCK_KINDS };

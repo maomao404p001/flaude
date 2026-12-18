@@ -145,6 +145,15 @@
     focus: () => { if (both) both.getModifiedEditor().focus(); else if (editor) editor.focus(); },
     /** Where the caret is, so a flip back to the rendering and again lands where it was. */
     line: () => (editor ? editor.getPosition().lineNumber : 1),
+    /** What is picked, with its lines; null when nothing is. */
+    // Showing both sides: his side's pick, else the disk's.
+    picked: () => {
+      const sides = both ? [both.getModifiedEditor(), both.getOriginalEditor()] : [editor];
+      const one = sides.find((side) => side && side.getSelection() && !side.getSelection().isEmpty());
+      const range = one && one.getSelection();
+      if (!range) return null;
+      return { text: one.getModel().getValueInRange(range), from: range.startLineNumber, to: range.endLineNumber - (range.endColumn === 1 && range.endLineNumber > range.startLineNumber ? 1 : 0) };
+    },
     reveal: (line) => { if (editor) { editor.revealLineInCenter(line); editor.setPosition({ lineNumber: line, column: 1 }); } },
   };
 })();
