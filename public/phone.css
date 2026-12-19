@@ -217,3 +217,8 @@ html[data-motion="off"] #card .card { animation: none; }
 #pick-acts .restore { background: #3b82f6; }
 #pick-acts button:disabled { opacity: .4; }
 #view-list.picking #list-scroll { padding-bottom: 64px; }
+
+/* The theme button, top right of the list: a dot in the theme's own colours. */
+.theme-pick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 44px; padding: 0; }
+.theme-pick i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: conic-gradient(var(--accent) 0 50%, var(--fg) 50% 75%, var(--soft) 75%); }
+.theme-pick:active { opacity: .6; }

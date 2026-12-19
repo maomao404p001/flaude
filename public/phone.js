@@ -13,9 +13,21 @@
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const PAGE = { 'X-Flaude': 'page' };
 
-  // The theme follows the phone's own light or dark.
+  // The theme: one picked on this phone (kept in its own browser, as the desk keeps its own), or, until one
+  // is picked, the phone's own light or dark.
+  const THEME_KEY = 'flaude.phone.theme';
   const dark = root.matchMedia('(prefers-color-scheme: dark)');
-  const theme = () => { doc.documentElement.dataset.theme = dark.matches ? 'tokyo-night' : 'catppuccin-latte'; };
+  const picked = () => { try { return localStorage.getItem(THEME_KEY) || ''; } catch { return ''; } };
+  const systemTheme = () => (dark.matches ? 'tokyo-night' : 'catppuccin-latte');
+  let themeList = [];
+  function theme() {
+    const mine = picked();
+    const name = mine && (!themeList.length || themeList.some((one) => one.name === mine)) ? mine : systemTheme();
+    doc.documentElement.dataset.theme = name;
+    const found = themeList.find((one) => one.name === name);
+    const meta = doc.querySelector('meta[name="theme-color"]');
+    if (meta && found && found.vars && found.vars.bg) meta.setAttribute('content', found.vars.bg);
+  }
   theme();
   dark.addEventListener('change', theme);
 
@@ -560,6 +572,21 @@
   });
   $('pick-acts').addEventListener('click', (event) => { const button = event.target.closest('[data-pick]'); if (button && !button.disabled) pickDo(button.dataset.pick); });
   $('list-pick').addEventListener('click', () => pickFilter(lastAll));
+  // The theme menu, top right of the list: 跟著手機 and every theme the desk has, the one in use ticked.
+  async function pickTheme() {
+    try { themeList = (await get('/api/themes')).themes || []; } catch (err) { onNotice(err.message); return; }
+    const mine = picked();
+    const use = (name) => { try { if (name) localStorage.setItem(THEME_KEY, name); else localStorage.removeItem(THEME_KEY); } catch { /* used now, not remembered */ } theme(); };
+    const inUse = (name) => (mine ? name === doc.documentElement.dataset.theme : false);
+    card.open({
+      title: '配色',
+      note: '只記在這支手機上。',
+      actions: [{ label: `跟著手機的深淺色${mine ? '' : '　✓ 使用中'}`, run: () => use('') }]
+        .concat(themeList.map((one) => ({ label: `${one.name}${one.own ? '（自己的）' : ''} · ${one.dark ? '暗' : '亮'}${inUse(one.name) ? '　✓ 使用中' : ''}`, run: () => use(one.name) }))),
+    });
+  }
+  $('theme-pick').addEventListener('click', pickTheme);
+  get('/api/themes').then((data) => { themeList = data.themes || []; theme(); }).catch(() => {});
   $('tabs').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-tab]');
     if (!button || button.disabled) return;
