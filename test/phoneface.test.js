@@ -65,3 +65,8 @@ test('times are short', () => {
   assert.equal(Face.when(now - 2 * 86400000, now), '2 天');
   assert.equal(Face.when(0, now), '');
 });
+
+test('phone: a short yes carries a chat to work; anything else is said to the chat', () => {
+  ['要', '好', '好啊！', 'OK', '可以', '帶去', '要。'].forEach((yes) => assert.ok(Face.saysYes(yes), yes));
+  ['不要', '先不要', '要怎麼做', '好像不對', '', '可以再解釋一下嗎'].forEach((no) => assert.ok(!Face.saysYes(no), no));
+});

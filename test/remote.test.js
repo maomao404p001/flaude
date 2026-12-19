@@ -176,7 +176,7 @@ test('the route table: every route of the desk, tried from a paired phone; only 
     }
     // What a phone must never reach, named, in case a route is ever added to the list by mistake.
     ['/api/manager', '/api/permission', '/api/takeover', '/api/file/save', '/api/file/open', '/api/installed', '/api/installed/add', '/api/update',
-      '/api/report/draft', '/api/newproject', '/api/isfolder', '/api/handoff', '/api/start', '/api/fork', '/tool/html', '/tool/site', '/door/v1/say',
+      '/api/report/draft', '/api/newproject', '/api/isfolder', '/api/start', '/api/fork', '/tool/html', '/tool/site', '/door/v1/say',
       '/api/day', '/api/time', '/api/typed', '/api/rest', '/api/layout', '/api/saveanswer', '/api/site/keep', '/api/devices'].forEach((never) => {
       assert.ok(!table.includes(`GET ${never}`) && !table.includes(`POST ${never}`), never);
     });
@@ -249,7 +249,11 @@ test('a paired phone: a new work tile only in one of his projects; answers only 
   try {
     assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: t.project } })).status, 200);
     assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: os.tmpdir() } })).status, 403);
-    assert.equal((await phone(t, 'POST', '/api/new', { body: {} })).status, 403);
+    assert.equal((await phone(t, 'POST', '/api/new', { body: {} })).status, 200, 'a chat: no folder, nothing changed');
+    assert.equal((await phone(t, 'POST', '/api/new', { body: { work: true } })).status, 403, 'work only in a named project');
+    // A chat carried to work: into one of his projects, never a folder made from the phone.
+    assert.equal((await phone(t, 'POST', '/api/handoff', { body: { id: 'c-x', create: 'x', typed: true } })).status, 403);
+    assert.equal((await phone(t, 'POST', '/api/handoff', { body: { id: 'c-x', cwd: os.tmpdir() } })).status, 403);
     assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: t.project, create: 'x', typed: true } })).status, 403);
     const always = await phone(t, 'POST', '/api/answer', { body: { conv: 'c-x', ask: 'a', choice: 'always' } });
     assert.equal(always.status, 403);

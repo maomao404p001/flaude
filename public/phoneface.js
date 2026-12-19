@@ -77,5 +77,12 @@
     return ask.form === 'plan' ? [{ choice: 'allow', says: '照這個做' }, { choice: 'deny', says: '還不行' }] : [{ choice: 'allow', says: '允許這一次' }, { choice: 'deny', says: '不允許' }];
   }
 
-  return { TABS, TAB_NAMES, HOLD_MS, MAX_LINES, rowState, canSay, inTerminal, when, withItem, withDelta, swipeOf, movedTooFar, lineHeightFor, filesOf, phoneChoices };
+  /**
+   * A short yes to a chat's question whether to take it to work (要, 好, 可以, ok, 帶去…): the phone carries the
+   * chat's conclusion there by itself instead of sending the word to the chat. Anything longer is said to the chat.
+   */
+  const YES = /^(要|要啊|要喔|好|好啊|好的|好喔|可以|可|行|ok|okay|yes|y|go|嗯|對|帶|帶去|帶過去|去|走|開|開吧|做|去做|開工)[\s!！。.~～]*$/i;
+  const saysYes = (text) => YES.test(String(text || '').trim());
+
+  return { saysYes, TABS, TAB_NAMES, HOLD_MS, MAX_LINES, rowState, canSay, inTerminal, when, withItem, withDelta, swipeOf, movedTooFar, lineHeightFor, filesOf, phoneChoices };
 });

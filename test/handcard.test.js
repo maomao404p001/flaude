@@ -103,7 +103,7 @@ test('handcard: pressed, a tile opens beside it with exactly the card\'s words, 
   assert.equal(snap.focus, t.from, 'the focus does not move');
   assert.deepEqual([t.procs[1].opts.cwd, t.procs[1].opts.lean, t.procs[1].sent], ['C:\\code\\upimg', false, [JOB]]);
   assert.equal(t.procs[0].sent.length, 1, 'nothing more is asked of the Claude that wrote it');
-  assert.match(snap.convs[done.id].name, /^upimg · 從「/);
+  assert.match(snap.convs[done.id].name, /（做事：upimg）$/);
   assert.notEqual(snap.workDir, 'C:\\code\\upimg', 'where he works next is not changed');
   assert.deepEqual(snap.convs[t.from].handed, { [t.key]: { id: done.id, project: 'upimg', state: 'work' } });
 });

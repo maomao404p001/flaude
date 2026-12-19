@@ -46,7 +46,7 @@
   const rowOf = (id) => convs[id] || rows.find((one) => one.id === id) || null;
 
   const card = root.FlaudePhoneCard.createCard(doc);
-  const talk = root.FlaudePhoneThread.create(doc, { get, post, card, onNotice, rowOf });
+  const talk = root.FlaudePhoneThread.create(doc, { get, post, card, onNotice, rowOf, carry: (chatId, name) => carryToWork(chatId, name) });
 
   function show(next) {
     view = next;
@@ -111,7 +111,7 @@
     const actions = categories().map((one) => ({ label: `${one.key === filter ? '✓ ' : ''}${one.folder ? '📁 ' : ''}${one.label}（${count(one)}）`, run: () => setFilter(one.key) }))
       .concat([{ label: '＋ 新增分類…', run: () => { const made = newFolder(); if (made) setFilter(`f:${made.id}`); } }]);
     if (here.folder) actions.push({ label: `刪除「${here.folder.name}」這個分類`, run: () => dropFolder(here.folder) });
-    actions.push({ label: '＋ 在指定的專案開新對話…', run: pickProject });
+    actions.push({ label: '＋ 在指定的專案開新對話…', run: () => pickProject() });
     card.open({ title: '分類', actions });
   }
 
@@ -166,7 +166,7 @@
       : `<span class="acts"><button type="button" class="act read" data-act="read"${unread ? '' : ' disabled'}>已讀</button><button type="button" class="act more" data-act="more">其他</button>`
         + `<button type="button" class="act close" data-act="${row.closedHere ? 'reopen' : 'close'}">${row.closedHere ? '放回' : '關閉'}</button>`
         + '<button type="button" class="act del" data-act="delete">刪除</button></span>');
-    const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : '';
+    const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : row.chat ? '<i class="state chat">聊天</i>' : '';
     return `<div class="prow swipes" data-n="${n}">${acts}`
       + `<div class="row${unread ? ' unread' : ''}${busy ? ' busy' : ''}" role="button" tabindex="0">`
       + `<span class="face${quiet ? ' plain' : ''}${square ? ' sq' : ''}${row.kind === 'session' && row.live ? ' term' : ''}">${escapeText(faceOf(row.name || ''))}</span>`
@@ -383,24 +383,38 @@
    */
   async function newWork() {
     try {
-      const found = (await get('/api/projects')).projects || [];
-      const home = found.find((one) => one.home) || found.find(mine);
-      if (!home) { onNotice('這台電腦上還沒有專案'); return; }
-      const made = await post('/api/new', { cwd: home.cwd });
+      // A chat, as the desk's new tile: talked over first; its answer offers 帶去做事 when there is work to do.
+      const made = await post('/api/new', {});
       loadList();
       openConv(made.id);
     } catch (err) { onNotice(err.message); }
   }
 
   /** From the title's menu: a new conversation in one chosen project, on the workspace on show on the desk. */
-  async function pickProject() {
+  async function pickProject(title = '在哪個專案開新對話', go = (cwd) => post('/api/new', { cwd })) {
     try {
       const found = ((await get('/api/projects')).projects || []).filter(mine);
       if (!found.length) { onNotice('這台電腦上還沒有專案'); return; }
-      card.open({ title: '在哪個專案開新對話', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => {
-        post('/api/new', { cwd: one.cwd }).then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message));
+      card.open({ title, actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => {
+        go(one.cwd).then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message));
       } })) });
     } catch (err) { onNotice(err.message); }
+  }
+
+  /**
+   * A chat's 帶去做事 pressed: its conclusion goes to work in the project the answer named, and the work opens
+   * here at once. A name this machine does not know, or none, opens the list of projects to pick from.
+   */
+  async function carryToWork(chatId, name) {
+    const pick = () => pickProject('把結論帶到哪個專案做事', (cwd) => post('/api/handoff', { id: chatId, cwd }));
+    if (!name) { pick(); return; }
+    onNotice(`正在帶去 ${name} 做事…`);
+    try {
+      const made = await post('/api/handoff', { id: chatId, project: name });
+      onNotice('');
+      await loadList();
+      openConv(made.id);
+    } catch (err) { if (err.unknown) { onNotice(''); pick(); } else onNotice(err.message); }
   }
 
   function drawFiles() {

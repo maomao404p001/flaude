@@ -159,7 +159,7 @@ test('handoff: the chat is asked out of sight, a work tile opens in the project 
   const done = await going;
   const snap = t.ws.snapshot();
   assert.deepEqual([snap.tiles, snap.focus], [['c-h1', done.id], done.id]);
-  assert.deepEqual([snap.convs[done.id].chat, snap.convs[done.id].cwd, snap.convs[done.id].name], [false, 'C:\\code\\shop', 'shop · 從「首頁要不要加快取」帶來'], 'named by its project, not a second row with the chat\'s name');
+  assert.deepEqual([snap.convs[done.id].chat, snap.convs[done.id].cwd, snap.convs[done.id].name], [false, 'C:\\code\\shop', '首頁要不要加快取（做事：shop）'], 'named by its project, not a second row with the chat\'s name');
   const work = snap.items[done.id];
   assert.deepEqual(work.map((item) => item.kind), ['line', 'user']);
   assert.equal(work[0].text, `從聊天帶來 · 聊了 1 回合、行李 3 萬，只帶 ${HANDOFF.length} 字過來`);
