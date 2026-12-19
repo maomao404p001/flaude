@@ -194,6 +194,8 @@
     const empty = picked.key === 'all' ? '還沒有對話。按右下角的 + 開一個。'
       : picked.folder ? `「${picked.label}」裡還沒有對話。在對話上往左滑，按「其他」加進來。` : `「${picked.label}」裡沒有對話。`;
     $('rows').innerHTML = shown.length ? shown.map((row, n) => rowHtml(row, n, now)).join('') : `<p class="none">${escapeText(empty)}</p>`;
+    // Said under 已刪除, so it is never taken for gone: it is only out of sight on this phone.
+    if (picked.deleted) $('rows').insertAdjacentHTML('beforeend', '<p class="del-note">這裡的對話沒有真的刪除，只是在這支手機上藏起來。電腦上的對話還在，左滑按「放回來」就會回到清單。</p>');
     // A face takes its conversation's colour, as on the desk.
     $('rows').querySelectorAll('.prow').forEach((el) => {
       const row = shown[Number(el.dataset.n)];
