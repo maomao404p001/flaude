@@ -7,7 +7,7 @@
   const doc = root.document;
   const Face = root.FlaudePhoneFace;
   const { arrange, lay } = root.FlaudeInbox;
-  const { underline, faceOf, tagOf, whereOf, atWork } = root.FlaudePreview;
+  const { underline, faceOf, tagOf, atWork } = root.FlaudePreview;
   const { hueOf } = root.FlaudePalette;
   const $ = (id) => doc.getElementById(id);
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -51,50 +51,139 @@
   function show(next) {
     view = next;
     Face.TABS.forEach((tab) => { $(`view-${tab}`).hidden = tab !== next; });
-    doc.querySelectorAll('#tabs button').forEach((button) => button.classList.toggle('on', button.dataset.tab === next));
-    $('tab-thread').disabled = !talk.current();
+    // 對話 at the bottom is the list, the home page; it stays lit while one conversation is open from it.
+    const lit = next === 'thread' ? 'list' : next;
+    doc.querySelectorAll('#tabs button').forEach((button) => button.classList.toggle('on', button.dataset.tab === lit));
     if (next === 'files') drawFiles();
   }
 
   // The list as the desk's Alt+U list draws it (public/listface.js): the same trays in the same order
   // (public/inbox.js: at work, then unread, then read, the newest first in each), the same face, name,
   // first words of the answer and lamp. Swiped to the left, a row shows what can be done to it.
-  let withClosed = false;
   let shown = [];
 
+  /*
+   * The phone's own sorting, kept on this phone (localStorage), as a chat app's folders:
+   *   folders: [{id, name}]       his own categories          of: {rowId: [folderId]}   which rows are in which
+   *   closed: {rowId: at}         put away on the phone (a conversation is also closed on the desk)
+   *   deleted: {rowId: at}        taken off the lists; found again under 已刪除. Nothing on the computer is deleted.
+   * A row put away that gets a new answer after that comes back by itself, as the desk's closed tray does.
+   */
+  const SORT_KEY = 'flaude.phone.sort';
+  const FILTER_KEY = 'flaude.phone.filter';
+  const readSort = () => {
+    try { const got = JSON.parse(localStorage.getItem(SORT_KEY) || '{}'); return { folders: got.folders || [], of: got.of || {}, closed: got.closed || {}, deleted: got.deleted || {} }; } catch { return { folders: [], of: {}, closed: {}, deleted: {} }; }
+  };
+  let sort = readSort();
+  const saveSort = () => { try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* this visit only */ } };
+  let filter = (() => { try { return localStorage.getItem(FILTER_KEY) || 'all'; } catch { return 'all'; } })();
+  const setFilter = (key) => { filter = key; try { localStorage.setItem(FILTER_KEY, key); } catch { /* this visit only */ } drawList(); };
+
+  const isDeleted = (row) => Boolean(sort.deleted[row.id]);
+  /** Closed: put away here, or a conversation closed on the desk, unless something new came since. */
+  function isClosed(row, trayNow) {
+    const at = sort.closed[row.id];
+    if (at) return !(row.unreadAt > at) && !atWork(row);
+    return trayNow === 'closed';
+  }
+  const foldersOf = (row) => (sort.of[row.id] || []).filter((id) => sort.folders.some((one) => one.id === id));
+
+  /** The categories in the title's menu: the fixed ones, then his own. */
+  function categories() {
+    const fixed = [
+      { key: 'all', label: '全部', keep: (row, closed) => !closed },
+      { key: 'unread', label: '沒讀的', keep: (row, closed) => !closed && row.unreadAt > 0 },
+      { key: 'busy', label: '在做事', keep: (row) => atWork(row) },
+      { key: 'app', label: 'Claude App 的對話', keep: (row, closed) => !closed && Boolean(row.app) },
+    ];
+    const own = sort.folders.map((one) => ({ key: `f:${one.id}`, label: one.name, folder: one, keep: (row) => foldersOf(row).includes(one.id) }));
+    const after = [
+      { key: 'closed', label: '已關閉', keep: (row, closed) => closed },
+      { key: 'deleted', label: '已刪除', keep: () => true, deleted: true },
+    ];
+    return fixed.concat(own, after);
+  }
+  const categoryOf = () => categories().find((one) => one.key === filter) || categories()[0];
+
+  function pickFilter(all) {
+    const count = (one) => all.filter((row) => (one.deleted ? isDeleted(row) : !isDeleted(row) && one.keep(row, row.closedHere))).length;
+    const here = categoryOf();
+    const actions = categories().map((one) => ({ label: `${one.key === filter ? '✓ ' : ''}${one.folder ? '📁 ' : ''}${one.label}（${count(one)}）`, run: () => setFilter(one.key) }))
+      .concat([{ label: '＋ 新增分類…', run: () => { const made = newFolder(); if (made) setFilter(`f:${made.id}`); } }]);
+    if (here.folder) actions.push({ label: `刪除「${here.folder.name}」這個分類`, run: () => dropFolder(here.folder) });
+    actions.push({ label: '＋ 在指定的專案開新對話…', run: pickProject });
+    card.open({ title: '分類', actions });
+  }
+
+  function newFolder() {
+    const name = (root.prompt('新分類的名字') || '').trim().slice(0, 30);
+    if (!name) return null;
+    const made = { id: Date.now().toString(36), name };
+    sort = { ...sort, folders: sort.folders.concat(made) };
+    saveSort();
+    return made;
+  }
+
+  function dropFolder(folder) {
+    if (!root.confirm(`刪除「${folder.name}」這個分類？裡面的對話不會刪掉，回到全部。`)) return;
+    const of = Object.fromEntries(Object.entries(sort.of).map(([id, list]) => [id, list.filter((one) => one !== folder.id)]));
+    sort = { ...sort, folders: sort.folders.filter((one) => one.id !== folder.id), of };
+    saveSort();
+    setFilter('all');
+  }
+
+  /** 其他: read or unread, and which of his categories it is in. */
+  function moreFor(row) {
+    const inIt = foldersOf(row);
+    const toggle = (folder) => {
+      const list = inIt.includes(folder.id) ? inIt.filter((one) => one !== folder.id) : inIt.concat(folder.id);
+      sort = { ...sort, of: { ...sort.of, [row.id]: list } };
+      saveSort();
+      drawList();
+      onNotice(list.includes(folder.id) ? `加進「${folder.name}」了` : `從「${folder.name}」拿掉了`);
+    };
+    const actions = sort.folders.map((one) => ({ label: `${inIt.includes(one.id) ? '✓ ' : ''}📁 ${one.name}`, run: () => toggle(one) }))
+      .concat([{ label: '＋ 新增分類並加進去…', run: () => { const made = newFolder(); if (made) toggle(made); } }]);
+    if (row.unreadAt > 0) actions.push({ label: '標為已讀', run: () => post('/api/read', { id: row.id }).then(loadList, (err) => onNotice(err.message)) });
+    card.open({ title: `「${row.name}」加入分類`, actions });
+  }
+
+  /** One row as a chat app draws it: face, name and time on top, the last words and the unread mark below. */
   function rowHtml(row, n, now) {
     const unread = row.unreadAt > 0;
     const busy = atWork(row);
-    // On the phone the time says more than the workspace: the tag is as when every tile is on one workspace.
     const tag = tagOf({ ...row, oneSpace: true }, now);
-    const where = whereOf(row);
-    const lamp = unread ? `<span class="ago">${escapeText(tag)}</span><i class="dot"></i>` : `<span class="ago dim">${escapeText(tag)}</span>`;
-    const side = where ? `<span class="rr-col"><span class="rr-tag">${lamp}</span><span class="rw">${escapeText(where)}</span></span>` : lamp;
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;
     const square = row.kind === 'conv' && !row.open && !quiet;
-    const acts = row.kind === 'conv'
-      ? `<span class="acts"><button type="button" class="act read" data-act="read"${unread ? '' : ' disabled'}>標為已讀</button>`
-        + `<button type="button" class="act close" data-act="close"${row.open || row.kept ? '' : ' disabled'}>關掉</button></span>`
-      : '';
-    return `<div class="prow${acts ? ' swipes' : ''}" data-n="${n}">${acts}`
+    const acts = row.deletedHere
+      ? '<span class="acts two"><button type="button" class="act back" data-act="restore">放回來</button><button type="button" class="act more" data-act="more">其他</button></span>'
+      : `<span class="acts"><button type="button" class="act more" data-act="more">其他</button>`
+        + `<button type="button" class="act close" data-act="${row.closedHere ? 'reopen' : 'close'}">${row.closedHere ? '放回' : '關閉'}</button>`
+        + '<button type="button" class="act del" data-act="delete">刪除</button></span>';
+    const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : '';
+    return `<div class="prow swipes" data-n="${n}">${acts}`
       + `<div class="row${unread ? ' unread' : ''}${busy ? ' busy' : ''}" role="button" tabindex="0">`
       + `<span class="face${quiet ? ' plain' : ''}${square ? ' sq' : ''}${row.kind === 'session' && row.live ? ' term' : ''}">${escapeText(faceOf(row.name || ''))}</span>`
-      + `<div class="rb"><div class="rn">${escapeText(row.name || '')}</div><div class="ru">${escapeText(underline(row))}</div></div>`
-      + `<div class="rr">${side}</div></div></div>`;
+      + `<div class="rb"><div class="r1"><span class="rn">${escapeText(row.name || '')}</span><span class="when">${escapeText(tag)}</span></div>`
+      + `<div class="r2"><span class="ru">${escapeText(underline(row))}</span>${mark}</div></div></div></div>`;
   }
 
+  let lastAll = [];
   function drawList() {
     const now = Date.now();
-    const all = rows.map((row) => ({ ...row, ...(convs[row.id] || {}) }));
-    const trays = lay(arrange(all), all, { withClosed });
-    shown = trays.flatMap((tray) => tray.rows);
-    let n = 0;
-    const parts = trays.map((tray) => `<div class="tray">${escapeText(tray.title)} <b>${tray.rows.length}</b></div>`
-      + tray.rows.map((row) => { n += 1; return rowHtml(row, n - 1, now); }).join(''));
-    const more = trays.hidden ? `<button type="button" id="show-closed" class="more-closed">顯示已關閉的對話（${trays.hidden}）</button>`
-      : withClosed ? '<button type="button" id="show-closed" class="more-closed">收起已關閉的對話</button>' : '';
-    $('rows').innerHTML = all.length ? parts.join('') + more : '<p class="none">還沒有對話。按右下角的 + 在一個專案裡開一格。</p>';
+    const every = rows.map((row) => ({ ...row, ...(convs[row.id] || {}) }));
+    // Every row, closed ones too, in the desk's order; then each marked closed or deleted here.
+    const settled = arrange(every);
+    const ordered = lay(settled, every, { withClosed: true }).flatMap((tray) => tray.rows);
+    const marked = ordered.map((row) => ({ ...row, closedHere: isClosed(row, settled.tray[row.id]), deletedHere: isDeleted(row) }));
+    lastAll = marked;
+    const picked = categoryOf();
+    $('list-title').textContent = picked.label;
+    shown = marked.filter((row) => (picked.deleted ? row.deletedHere : !row.deletedHere && picked.keep(row, row.closedHere)));
+    const empty = picked.key === 'all' ? '還沒有對話。按右下角的 + 開一個。'
+      : picked.folder ? `「${picked.label}」裡還沒有對話。在對話上往左滑，按「其他」加進來。` : `「${picked.label}」裡沒有對話。`;
+    $('rows').innerHTML = shown.length ? shown.map((row, n) => rowHtml(row, n, now)).join('') : `<p class="none">${escapeText(empty)}</p>`;
     // A face takes its conversation's colour, as on the desk.
     $('rows').querySelectorAll('.prow').forEach((el) => {
       const row = shown[Number(el.dataset.n)];
@@ -104,7 +193,7 @@
   }
 
   // Swiping a row to the left uncovers its buttons; one row open at a time; a tap elsewhere closes it.
-  const ACTS_PX = 184;
+  const ACTS_PX = 240;
   let openRow = null;
   function slide(el, px, animate) {
     const body = el.querySelector('.row');
@@ -144,9 +233,28 @@
 
   async function act(name, row) {
     shut();
+    const mark = (key, on) => {
+      const next = { ...sort[key] };
+      if (on) next[row.id] = Date.now(); else delete next[row.id];
+      sort = { ...sort, [key]: next };
+      saveSort();
+    };
     try {
-      if (name === 'read') await post('/api/read', { id: row.id });
-      if (name === 'close') { await post('/api/close', { id: row.id }); onNotice(`「${row.name}」收起來了，在「顯示已關閉的對話」裡找得到`); }
+      if (name === 'more') { moreFor(row); return; }
+      if (name === 'close') {
+        mark('closed', true);
+        // A conversation of Flaude's own is closed on the desk too; it stays and is found again.
+        if (row.kind === 'conv' && (row.open || row.kept)) await post('/api/close', { id: row.id });
+        onNotice(`「${row.name}」關閉了，在「已關閉」找得到`);
+      }
+      if (name === 'reopen') { mark('closed', false); onNotice(`「${row.name}」放回全部了`); }
+      if (name === 'delete') {
+        if (!root.confirm(`從清單刪除「${row.name}」？\n電腦上的對話不會被刪掉，在「已刪除」可以放回來。`)) return;
+        mark('deleted', true);
+        onNotice(`「${row.name}」刪除了，在「已刪除」可以放回來`);
+      }
+      if (name === 'restore') { mark('deleted', false); onNotice(`「${row.name}」放回來了`); }
+      drawList();
       await loadList();
     } catch (err) { onNotice(err.message); }
   }
@@ -167,25 +275,30 @@
    */
   const mine = (one) => one.count > 0 || one.home || !String(one.cwd).split(/[\\/]/).some((part) => part.startsWith('.'));
 
-  /** + : a work tile in one of his projects (on the desk too), then into it. */
+  /**
+   * + : a new conversation at once, nothing to choose: it works from the home folder, where Claude can reach any
+   * project (as a terminal opened at ~ does). A project of its own is one tap away from the title's menu.
+   */
   async function newWork() {
     try {
-      const found = ((await get('/api/projects')).projects || []).filter(mine);
-      if (!found.length) { onNotice('這台電腦上還沒有專案'); return; }
-      card.open({ title: '在哪個專案做事', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => pickSpace(one) })) });
+      const found = (await get('/api/projects')).projects || [];
+      const home = found.find((one) => one.home) || found.find(mine);
+      if (!home) { onNotice('這台電腦上還沒有專案'); return; }
+      const made = await post('/api/new', { cwd: home.cwd });
+      loadList();
+      openConv(made.id);
     } catch (err) { onNotice(err.message); }
   }
 
-  /** Then which of Flaude's workspaces (1 to 9) it goes on; none chosen, the one on show on the desk. */
-  function pickSpace(project) {
-    const make = (space) => post('/api/new', space ? { cwd: project.cwd, space } : { cwd: project.cwd })
-      .then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message));
-    // The card has closed before an action runs (public/phonecard.js): this one opens in its place.
-    card.open({
-      title: `放在 Flaude 的哪個工作區（${project.name}）`,
-      actions: [{ label: '目前的工作區（預設）', run: () => make(0) }]
-        .concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ label: `工作區 ${n}`, run: () => make(n) }))),
-    });
+  /** From the title's menu: a new conversation in one chosen project, on the workspace on show on the desk. */
+  async function pickProject() {
+    try {
+      const found = ((await get('/api/projects')).projects || []).filter(mine);
+      if (!found.length) { onNotice('這台電腦上還沒有專案'); return; }
+      card.open({ title: '在哪個專案開新對話', actions: found.slice(0, 12).map((one) => ({ label: one.name, run: () => {
+        post('/api/new', { cwd: one.cwd }).then((made) => { loadList(); openConv(made.id); }, (err) => onNotice(err.message));
+      } })) });
+    } catch (err) { onNotice(err.message); }
   }
 
   function drawFiles() {
@@ -219,14 +332,29 @@
     } catch (err) { onNotice(err.message); }
   }
 
+  let outsideLook = 0;
   const handlers = {
     snapshot(data) {
+      // Flaude was started again with another front end: this page loads itself again (once for each stamp), so a
+      // phone that keeps the page in memory does not go on showing the old one.
+      const mine = (doc.querySelector('meta[name="flaude-stamp"]') || {}).content || '';
+      if (data.stamp && mine && data.stamp !== mine) {
+        let tried = '';
+        try { tried = sessionStorage.getItem('flaude.phone.reloadedFor') || ''; } catch { /* none */ }
+        if (tried !== data.stamp) {
+          try { sessionStorage.setItem('flaude.phone.reloadedFor', data.stamp); } catch { /* none */ }
+          root.location.reload();
+          return;
+        }
+      }
       convs = data.convs || {}; items = data.items || {}; files = data.files || {}; drawList(); loadList();
       // A conversation opened before the snapshot came (from a notice): its whole thread, if the desk has it open.
       const open = talk.current();
       if (open && items[open]) talk.onItems(open, items[open]);
     },
     workspace(data) { if (data.files) files = data.files; },
+    // A session in a terminal or the Claude app started or stopped working: the list reads it again.
+    outside() { clearTimeout(outsideLook); outsideLook = setTimeout(loadList, 300); },
     conv(summary) { if (!summary) return; convs = { ...convs, [summary.id]: summary }; drawList(); talk.onConv(summary); },
     items(data) { items = { ...items, [data.conv]: data.items }; talk.onItems(data.conv, data.items); },
     item(data) { if (items[data.conv]) items = { ...items, [data.conv]: Face.withItem(items[data.conv], data.item) }; talk.onItem(data.conv, data.item); },
@@ -241,7 +369,6 @@
   }
 
   $('rows').addEventListener('click', (event) => {
-    if (event.target.closest('#show-closed')) { withClosed = !withClosed; drawList(); return; }
     const el = event.target.closest('.prow');
     if (!el) { shut(); return; }
     const row = shown[Number(el.dataset.n)];
@@ -254,7 +381,38 @@
   $('file-rows').addEventListener('click', (event) => { const el = event.target.closest('.prow'); if (el) openFile(Face.filesOf(files)[Number(el.dataset.n)]); });
   $('file-back').addEventListener('click', drawFiles);
   $('new-work').addEventListener('click', newWork);
+  $('list-pick').addEventListener('click', () => pickFilter(lastAll));
   $('tabs').addEventListener('click', (event) => { const button = event.target.closest('button[data-tab]'); if (button && !button.disabled) show(button.dataset.tab); });
+  // Pulled down at the top of the list, as a chat app: let go past the line and the list is read again.
+  const PULL_PX = 70;
+  let pull = null;
+  const ptr = $('ptr');
+  const setPull = (px, text) => {
+    ptr.style.height = `${px}px`;
+    $('rows').style.transform = '';
+    $('ptr-text').textContent = text;
+  };
+  $('list-scroll').addEventListener('touchstart', (event) => {
+    pull = $('list-scroll').scrollTop <= 0 ? { y: event.touches[0].clientY, px: 0 } : null;
+  }, { passive: true });
+  $('list-scroll').addEventListener('touchmove', (event) => {
+    if (!pull) return;
+    const dy = event.touches[0].clientY - pull.y;
+    if (dy <= 0) { pull.px = 0; setPull(0, ''); return; }
+    pull.px = Math.min(110, dy * 0.5);
+    setPull(pull.px, pull.px >= PULL_PX ? '放開重新整理' : '下拉重新整理');
+  }, { passive: true });
+  $('list-scroll').addEventListener('touchend', async () => {
+    if (!pull) return;
+    const go = pull.px >= PULL_PX;
+    pull = null;
+    if (!go) { setPull(0, ''); return; }
+    setPull(44, '更新中…');
+    await loadList();
+    setPull(0, '');
+  });
+
+  doc.querySelectorAll('.to-list').forEach((button) => button.addEventListener('click', () => show('list')));
   root.FlaudePhoneCard.onSwipe($('view-thread'), (way) => { if (way === 'back') show('list'); });
   root.FlaudePhoneCard.onSwipe($('file-view'), (way) => { if (way === 'back') drawFiles(); });
 

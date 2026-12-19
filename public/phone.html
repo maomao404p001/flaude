@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta name="flaude-stamp" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1a1b26">
@@ -21,12 +22,12 @@
 <body class="phone">
 <main id="views">
   <section id="view-list" class="view">
-    <header class="top"><h1>清單</h1></header>
-    <div class="pscroll"><div id="rows"></div></div>
-    <button type="button" id="new-work" class="fab" aria-label="在一個專案裡開一格做事">+</button>
+    <header class="top"><button type="button" id="list-pick" class="title-pick" aria-label="要看哪些對話"><span id="list-title">全部</span><i class="caret"></i></button></header>
+    <div class="pscroll" id="list-scroll"><div id="ptr" aria-hidden="true"><span id="ptr-text">下拉重新整理</span></div><div id="rows"></div></div>
+    <button type="button" id="new-work" class="fab" aria-label="開一個新對話">+</button>
   </section>
   <section id="view-thread" class="view" hidden>
-    <header class="top"><h1 id="thread-name"></h1></header>
+    <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><h1 id="thread-name"></h1></header>
     <div class="scroll" id="thread-scroll">
       <p id="thread-cut" class="none" hidden>只顯示最後一段（這場對話在電腦上沒有開著）。</p>
       <div id="thread" class="thread"></div>
@@ -43,7 +44,7 @@
     </div>
   </section>
   <section id="view-files" class="view" hidden>
-    <header class="top"><h1>檔案</h1></header>
+    <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><h1>檔案</h1></header>
     <div class="pscroll">
       <div id="file-rows"></div>
       <div id="file-view" hidden>
@@ -54,7 +55,7 @@
     </div>
   </section>
   <section id="view-more" class="view" hidden>
-    <header class="top"><h1>更多</h1></header>
+    <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><h1>更多</h1></header>
     <div class="pscroll more">
       <p id="push-note"></p>
       <button type="button" id="push-toggle" class="wide" hidden></button>
@@ -66,8 +67,7 @@
   </section>
 </main>
 <nav id="tabs">
-  <button type="button" data-tab="list" class="on">清單</button>
-  <button type="button" data-tab="thread" id="tab-thread" disabled>對話</button>
+  <button type="button" data-tab="list" class="on">對話</button>
   <button type="button" data-tab="files">檔案</button>
   <button type="button" data-tab="more">更多</button>
 </nav>

@@ -128,10 +128,10 @@ test('preview: how the answer begins, or what was said and is not yet answered',
   const user = (text) => ({ kind: 'user', text });
   const text = (t) => ({ kind: 'text', text: t });
   assert.deepEqual(previewOf([]), { said: '', reply: '', waiting: false, lost: '', cut: false });
-  assert.deepEqual(previewOf([user('嗨')]), { said: '嗨', reply: '', waiting: true, lost: '', cut: false });
+  assert.deepEqual(previewOf([user('嗨')]), { said: '嗨', reply: '', gist: '', waiting: true, lost: '', cut: false });
   const done = previewOf([user('舊的'), text('舊答'), user('> 引用\n\n新的'), { kind: 'tool', name: 'Read' }, text('**結論**是 `x`。\n\n細節'), text('後面')]);
-  assert.deepEqual(done, { said: '新的', reply: '結論是 x。', waiting: false, lost: '', cut: false });
-  assert.deepEqual(previewOf([{ id: 'i1', kind: 'user', text: '沒到', unsent: true }]), { said: '沒到', reply: '', waiting: true, lost: 'i1', cut: false });
+  assert.deepEqual(done, { said: '新的', reply: '結論是 x。', gist: '後面', waiting: false, lost: '', cut: false });
+  assert.deepEqual(previewOf([{ id: 'i1', kind: 'user', text: '沒到', unsent: true }]), { said: '沒到', reply: '', gist: '', waiting: true, lost: 'i1', cut: false });
   assert.equal(previewOf([{ id: 'i2', kind: 'user', text: '斷了', cut: true }, { id: 'i3', kind: 'text', text: '一半' }]).cut, true);
 });
 

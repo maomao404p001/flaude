@@ -14,8 +14,12 @@ test('a row says first what matters away from the desk: a question waiting, then
 
 test('only Flaude\'s own conversations can be said to from the phone', () => {
   assert.equal(Face.canSay({ kind: 'conv' }), true);
-  assert.equal(Face.canSay({ kind: 'session' }), false);
-  assert.equal(Face.canSay({ kind: 'conv', outside: 99 }), false);
+  assert.equal(Face.canSay({ kind: 'session' }), false, 'no terminal has it open: read only');
+  assert.equal(Face.canSay({ kind: 'session', live: true, pid: 7 }), true, 'open in a terminal: typed into it there');
+  assert.equal(Face.canSay({ kind: 'conv', outside: 99 }), true);
+  assert.equal(Face.inTerminal({ kind: 'conv', outside: 99 }), true);
+  assert.equal(Face.inTerminal({ kind: 'conv' }), false);
+  assert.equal(Face.canSay({ kind: 'session', live: true, app: 'https://claude.ai/code/session_x' }), false, 'a Claude app\'s session is answered in that app');
   assert.equal(Face.canSay(null), false);
 });
 

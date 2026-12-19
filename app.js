@@ -9,6 +9,7 @@ const os = require('os');
 const { createStore } = require('./lib/store');
 const { createOthers } = require('./lib/others');
 const { createWorkspace } = require('./lib/workspace');
+const { createTermSay, appLinkOf } = require('./lib/termsay');
 const { createSessions } = require('./lib/sessions');
 const { createRunning } = require('./lib/running');
 const { createTakeover } = require('./lib/takeover');
@@ -99,7 +100,7 @@ const WALL_BODY = 15 * 1024 * 1024;
 const TOOL_BODY = 600 * 1024;
 const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
-const BIG = { '/api/send': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
+const BIG = { '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
   missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
   login: 'Claude Code 還沒登入：在終端機執行 claude auth login',
@@ -239,6 +240,8 @@ function create(opts) {
   }
 
   const workspace = createWorkspace({
+    // The Claude app's address of a session it opened here (lib/termsay.js): the phone offers it to answer there.
+    appLinkOf,
     spawnClaude: startWith,
     beforeRound: (id) => (actions ? actions.ready(id) : undefined),
     // 存檔: an answer written into <data>/docs (lib/answerkeep.js).
@@ -336,6 +339,7 @@ function create(opts) {
   const newWall = opts.newProjects || { walled: false, roots: [] };
   const newGate = createGate({ walled: newWall.walled === true, roots: newWall.roots || [] });
   // A phone paired with this desk (lib/phone.js); its own port only when <data>/remote.json turned it on (server.js read it).
+  const termSay = createTermSay({ holder: (target) => workspace.heldOutside(target) });
   phone = createPhone({ dataDir: opts.dataDir, config: opts.remote, emit, projects: () => projects.list(), dispatch, knock: opts.knock,
     page: (res, pathname) => serveStatic(res, page, pathname), bodyCap: (pathname) => BIG[pathname] });
   // Flaude's own secret files never go to the page, whatever the wall says.
@@ -663,6 +667,9 @@ function create(opts) {
     const tries = await tried.post(pathname, body);
     if (tries) return sendJson(res, tries.status, tries.json);
     if (pathname === '/api/send') return send(res, body);
+    // A conversation running in a terminal (tmux): the words typed into it there (lib/termsay.js).
+    if (pathname === '/api/termsay') return termSay.say(String(body.id || ''), body.text).then((done) => sendJson(res, done.ok ? 200 : 409, done));
+    if (pathname === '/api/termstop') return termSay.stop(String(body.id || '')).then((done) => sendJson(res, done.ok ? 200 : 409, done));
     const fitted = installed.post((status, json) => sendJson(res, status, json), pathname, body);
     if (fitted) return fitted;
     const kept = typed.handle('POST', pathname, body);

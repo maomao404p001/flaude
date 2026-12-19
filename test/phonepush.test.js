@@ -78,6 +78,14 @@ function rig() {
   return { devices, push, knocks, device: devices.list()[0], id: phone.id, tick: (ms) => { clock += ms; }, answerWith: (status) => { answer = status; } };
 }
 
+test('a notice says how the answer reads under the name, to read without opening Flaude', async () => {
+  const r = rig();
+  r.push.onEvent('conv', { id: 'c-2', name: '首頁很慢', mode: 'chat', asking: 0 });
+  r.push.onEvent('conv', { id: 'c-2', name: '首頁很慢', mode: 'idle', asking: 0, reply: '我看一下', gist: '快取加好了。\n· 首頁 0.4 秒' });
+  await r.push.idle();
+  assert.equal(r.push.handle('GET', '/api/push/latest', {}, r.device).body.note.body, '首頁很慢\n快取加好了。\n· 首頁 0.4 秒');
+});
+
 test('a phone that asked is knocked on when a conversation waits for an answer or is done, not on first sight', async () => {
   const r = rig();
   assert.equal(r.push.handle('POST', '/api/push/on', { endpoint: FCM }, r.device).status, 200);
@@ -141,4 +149,12 @@ test('the page: what the phone can do, and the conversation a notice opened', ()
   assert.equal(Page.convFromHash({ hash: '#c=<b>' }, hist), '');
   assert.equal(Page.convFromHash({ hash: '' }, hist), '');
   assert.deepEqual([...Page.fromText('BAE')], [4, 1]);
+});
+
+test('a session in a terminal or a Claude app that finishes knocks too, with how its answer reads', async () => {
+  const r = rig();
+  r.push.onEvent('outside', { id: 'aaaaaaaa-0000-4000-8000-000000000001', kind: 'session', name: '溫度面板', mode: 'chat', asking: 0 });
+  r.push.onEvent('outside', { id: 'aaaaaaaa-0000-4000-8000-000000000001', kind: 'session', name: '溫度面板', mode: 'idle', asking: 0, gist: '改好了' });
+  await r.push.idle();
+  assert.deepEqual(r.push.handle('GET', '/api/push/latest', {}, r.device).body.note.body, '溫度面板\n改好了');
 });

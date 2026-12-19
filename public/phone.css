@@ -113,3 +113,43 @@ body.phone #rows { flex: none; min-height: 0; padding: 0; overflow: visible; }
 @keyframes card-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { #card .card { animation: none; } }
 html[data-motion="off"] #card .card { animation: none; }
+#read-only .to-app { display: inline-block; margin-top: 6px; color: var(--accent, #7aa2f7); font-weight: 600; text-decoration: none; }
+
+/* The list's title picks what it shows, as a chat app's folders: 全部 ▾. */
+.title-pick { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 6px 0 0; font-size: calc(18px * var(--z)); font-weight: 700; color: var(--fg); }
+.title-pick .caret { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--dim); transform: translateY(1px); }
+.title-pick:active { opacity: .6; }
+
+/* A row as a chat app's: name and time on one line, the last words and the mark under it. */
+#rows .row { min-height: 72px; gap: 12px; padding: 10px 16px 10px 14px; align-items: center; }
+#rows .face { width: 50px; height: 50px; flex: none; }
+#rows .rb { flex: 1; min-width: 0; line-height: 1.45; }
+#rows .r1, #rows .r2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+#rows .r1 .rn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fg); }
+#rows .r1 .when { flex: none; font-size: calc(12px * var(--z)); color: var(--dim); }
+#rows .row.unread .r1 .when { color: var(--green); }
+#rows .r2 { margin-top: 2px; }
+#rows .r2 .ru { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mid); }
+#rows .row.unread .r2 .ru { color: var(--fg); }
+#rows .badge { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--green); }
+#rows .state { flex: none; font-style: normal; font-size: calc(11px * var(--z)); padding: 1px 7px; border-radius: 9px; line-height: 1.6; }
+#rows .state.busy { color: var(--bg); background: var(--yellow); }
+#rows .state.app { color: var(--dim); border: 1px solid var(--line); }
+#rows .prow { border-bottom: none; }
+#rows .prow + .prow .row::before { content: ""; position: absolute; top: 0; left: 78px; right: 0; border-top: 1px solid var(--line); }
+#rows .row.unread .face, #rows .row.busy .face { box-shadow: none; }
+
+/* Swiped to the left, as a chat app: 其他, 關閉, 刪除. */
+#rows .acts { width: 240px; }
+#rows .acts .act { color: #fff; font-size: calc(14px * var(--z)); }
+#rows .act.more { background: #8e8e93; }
+#rows .act.close { background: #f0a020; }
+#rows .act.del { background: #e5484d; }
+#rows .act.back { background: var(--green); }
+
+/* Back to the list, top left, as a chat app's ‹. */
+.to-list { flex: none; width: 40px; height: 44px; margin-left: -8px; font-size: 30px; line-height: 1; color: var(--accent); }
+
+/* Pull to refresh: a strip over the list that grows as it is pulled. */
+#ptr { height: 0; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; color: var(--dim); font-size: calc(12.5px * var(--z)); transition: height .15s ease-out; }
+#ptr-text { padding-bottom: 10px; }

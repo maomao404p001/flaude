@@ -48,6 +48,17 @@
     return words.length > LINE_MAX ? `${words.slice(0, LINE_MAX)}…` : words;
   }
 
+  const GIST_MAX = 300;
+  /** How the last answer reads, a few lines of it, for a phone's notice: no code, no markdown marks. */
+  function gistOf(text) {
+    const lines = replaceMath(String(text || ''), texToText).replace(/(```|~~~)[\s\S]*?(\1|$)/g, '').split('\n')
+      .map((l) => l.trim().replace(/^#{1,6}\s+/, '').replace(/^>\s?/, '').replace(/^[-*+]\s+/, '· ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|__|`/g, ''))
+      .filter((l) => l && !/^([-*_]{3,}|\|?[\s:|-]+\|?)$/.test(l));
+    const words = lines.join('\n');
+    return words.length > GIST_MAX ? `${words.slice(0, GIST_MAX)}…` : words;
+  }
+
   /** What was typed, without the quoted block put in front of it. */
   function typedOf(text) {
     return carriedOf(text).said.split('\n').filter((line) => !line.startsWith('> ')).join('\n').trim();
@@ -68,7 +79,8 @@
     const answer = list.slice(last + 1).find((item) => item.kind === 'text' && plain(item.text));
     // lost: the last sentence never reached claude, or (cut) a restart stopped its round; it is offered again.
     const gone = Boolean(list[last].unsent || list[last].cut);
-    return { said: plain(typedOf(list[last].text)), reply: answer ? plain(answer.text) : '', waiting: !answer,
+    const ending = list.slice(last + 1).filter((item) => item.kind === 'text' && plain(item.text)).pop();
+    return { said: plain(typedOf(list[last].text)), reply: answer ? plain(answer.text) : '', gist: ending ? gistOf(ending.text) : '', waiting: !answer,
       lost: gone ? String(list[last].id || '') : '', cut: gone && Boolean(list[last].cut) };
   }
 

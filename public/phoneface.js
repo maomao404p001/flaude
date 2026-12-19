@@ -28,8 +28,11 @@
     return { word: '', tone: '' };
   }
 
-  /** Only Flaude's own conversations can be said to from the phone; a terminal's sessions are read only. */
-  const canSay = (row) => Boolean(row) && row.kind !== 'session' && !row.outside;
+  /** A conversation running in a terminal right now: what is said goes into that terminal (lib/termsay.js). */
+  const inTerminal = (row) => Boolean(row) && ((row.kind === 'session' && Boolean(row.live)) || Boolean(row.outside));
+  /** Flaude's own conversations, and those running in a terminal; a session no terminal has open is read only. */
+  // One a Claude app opened (row.app) is answered in that app: the page offers the way there instead.
+  const canSay = (row) => Boolean(row) && !row.app && (row.kind !== 'session' || inTerminal(row));
 
   function when(at, now) {
     if (!at) return '';
@@ -74,5 +77,5 @@
     return ask.form === 'plan' ? [{ choice: 'allow', says: '照這個做' }, { choice: 'deny', says: '還不行' }] : [{ choice: 'allow', says: '允許這一次' }, { choice: 'deny', says: '不允許' }];
   }
 
-  return { TABS, TAB_NAMES, HOLD_MS, MAX_LINES, rowState, canSay, when, withItem, withDelta, swipeOf, movedTooFar, lineHeightFor, filesOf, phoneChoices };
+  return { TABS, TAB_NAMES, HOLD_MS, MAX_LINES, rowState, canSay, inTerminal, when, withItem, withDelta, swipeOf, movedTooFar, lineHeightFor, filesOf, phoneChoices };
 });

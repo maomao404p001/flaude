@@ -11,6 +11,8 @@
   const BLOCK = 'p, pre, li, blockquote, table, h1, h2, h3, h4, .msg.user';
   const LINE_PX = 26;
   const LINE_PAD = 28;
+  // How often a conversation running in a terminal is read again while it is open here.
+  const TERM_LOOK_MS = 4000;
 
   /**
    * @param {Document} doc
@@ -55,8 +57,27 @@
       const can = Face.canSay(row());
       $('composer').hidden = !can;
       $('read-only').hidden = can || !id;
+      const app = row() && row().app;
+      $('read-only').innerHTML = app
+        ? `這一場是 Claude App 開的，在那邊回。 <a class="to-app" href="${escapeText(app)}">到 Claude App 回覆 →</a>`
+        : '這一場開在終端機裡，手機上只能看。';
       line.placeholder = open ? A.askHint(open).replace(/Enter/g, '送出') : '說點什麼';
     }
+
+    /** A conversation in a terminal sends nothing here as it goes: its record is read again, now and then. */
+    async function refresh() {
+      const at = id;
+      if (!at || !Face.inTerminal(row()) || root.document.hidden) return;
+      try {
+        const got = await get(`/api/peek?id=${encodeURIComponent(at)}`);
+        if (at !== id || !got.items) return;
+        if (JSON.stringify(got.items) === JSON.stringify(items)) return;
+        const follow = nearEnd();
+        items = got.items;
+        draw(follow);
+      } catch { /* the next look tries again */ }
+    }
+    setInterval(refresh, TERM_LOOK_MS);
 
     async function open(next) {
       id = next;
@@ -107,7 +128,12 @@
       if (sending) return;
       sending = true;
       try {
-        await post('/api/send', { conv: id, text, typed: true, ...(quote ? { quote } : {}) });
+        if (Face.inTerminal(row())) {
+          // Into the terminal it runs in, as typed there; a quote goes along in front of the words.
+          const words = quote ? `${quote.split('\n').map((l) => `> ${l}`).join('\n')}\n\n${text}` : text;
+          await post('/api/termsay', { id, text: words });
+          setTimeout(refresh, 1500);
+        } else await post('/api/send', { conv: id, text, typed: true, ...(quote ? { quote } : {}) });
         line.value = '';
         quote = '';
         fit();
@@ -147,7 +173,7 @@
     line.addEventListener('input', fit);
     line.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && root.matchMedia('(hover: hover)').matches) { event.preventDefault(); say(); } });
     $('send').addEventListener('click', say);
-    $('stop').addEventListener('click', () => post('/api/stop', { id }).catch((err) => onNotice(err.message)));
+    $('stop').addEventListener('click', () => post(Face.inTerminal(row()) ? '/api/termstop' : '/api/stop', { id }).catch((err) => onNotice(err.message)));
     $('quote-drop').addEventListener('click', () => { quote = ''; drawBar(); });
     $('ask-bar').addEventListener('click', (event) => { const button = event.target.closest('[data-choice]'); if (button) answer({ choice: button.dataset.choice }); });
     thread.addEventListener('click', (event) => { const button = event.target.closest('button[data-pick]'); if (button) pick(Number(button.dataset.pick)); });
