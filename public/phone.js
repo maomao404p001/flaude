@@ -240,31 +240,46 @@
     el.dataset.swiped = String(Date.now());
   });
 
-  // Held down on a row, as a chat app: the conversation's last words in a card over the list, without opening it.
+  // Held down on a row, as a chat app: the conversation's last words in a card, a menu under it, the list dimmed.
   const PEEK_ITEMS = 8;
+  // The finger that held lifts over the card that just opened: its lifting is not a tap on it.
+  const PEEK_SETTLE_MS = 450;
   let peeking = null;
-  function closePeek() { $('peek').hidden = true; peeking = null; }
+  let peekAt = 0;
+  function closePeek() {
+    if (!peeking) return;
+    peeking = null;
+    $('peek').classList.remove('in');
+    setTimeout(() => { if (!peeking) $('peek').hidden = true; }, 180);
+  }
   async function peek(row) {
     peeking = row;
+    peekAt = Date.now();
     const pinned = Boolean(sort.pinned[row.id]);
     $('peek-name').textContent = row.name || '';
     $('peek-body').innerHTML = '<p class="none">讀取中…</p>';
-    $('peek-acts').innerHTML = '<button type="button" data-peek="open" class="go">打開對話</button>'
-      + (row.unreadAt > 0 ? '<button type="button" data-peek="read">已讀</button>' : '')
-      + `<button type="button" data-peek="${pinned ? 'unpin' : 'pin'}">${pinned ? '取消釘選' : '釘選'}</button>`;
+    const item = (key, icon, label, cls = '') => `<button type="button" data-peek="${key}" class="${cls}"><i>${icon}</i>${label}</button>`;
+    $('peek-acts').innerHTML = item('open', '💬', '打開對話')
+      + (row.unreadAt > 0 ? item('read', '✓', '標為已讀') : '')
+      + item(pinned ? 'unpin' : 'pin', '📌', pinned ? '取消釘選' : '釘選')
+      + (row.deletedHere ? item('restore', '↩', '放回來') : item(row.closedHere ? 'reopen' : 'close', '🗂', row.closedHere ? '放回全部' : '關閉')
+        + item('delete', '🗑', '刪除', 'del'));
     $('peek').hidden = false;
+    // The next frame: from small and clear to full size, as the chat apps do.
+    root.requestAnimationFrame(() => root.requestAnimationFrame(() => $('peek').classList.add('in')));
     try {
       const got = await get(`/api/peek?id=${encodeURIComponent(row.id)}`);
       if (peeking !== row) return;
-      const said = (got.items || []).filter((item) => (item.kind === 'user' || item.kind === 'text') && String(item.text || '').trim()).slice(-PEEK_ITEMS);
-      $('peek-body').innerHTML = said.length ? said.map((item) => {
-        const text = String(item.text).trim();
-        return `<div class="pk ${item.kind === 'user' ? 'me' : 'it'}">${escapeText(text.length > 600 ? `${text.slice(0, 600)}…` : text)}</div>`;
+      const said = (got.items || []).filter((one) => (one.kind === 'user' || one.kind === 'text') && String(one.text || '').trim()).slice(-PEEK_ITEMS);
+      $('peek-body').innerHTML = said.length ? said.map((one) => {
+        const text = String(one.text).trim();
+        return `<div class="pk ${one.kind === 'user' ? 'me' : 'it'}">${escapeText(text.length > 600 ? `${text.slice(0, 600)}…` : text)}</div>`;
       }).join('') : '<p class="none">還沒有內容</p>';
       $('peek-body').scrollTop = $('peek-body').scrollHeight;
     } catch (err) { $('peek-body').innerHTML = `<p class="none">${escapeText(err.message)}</p>`; }
   }
   $('peek').addEventListener('click', (event) => {
+    if (Date.now() - peekAt < PEEK_SETTLE_MS) return;
     const button = event.target.closest('[data-peek]');
     if (!button) { if (!event.target.closest('.peek-card')) closePeek(); return; }
     const row = peeking;
@@ -272,6 +287,20 @@
     if (!row) return;
     if (button.dataset.peek === 'open') openConv(row.id); else act(button.dataset.peek, row);
   });
+  // No text is picked up while a finger rests on the list or the card.
+  $('peek').addEventListener('selectstart', (event) => event.preventDefault());
+  $('rows').addEventListener('selectstart', (event) => event.preventDefault());
+  // Pressed and held, the row sinks a little first, so the finger feels the hold coming.
+  let pressTimer = 0;
+  $('rows').addEventListener('touchstart', (event) => {
+    const el = event.target.closest('.prow');
+    clearTimeout(pressTimer);
+    if (!el || event.target.closest('.act')) return;
+    pressTimer = setTimeout(() => el.classList.add('pressing'), 120);
+  }, { passive: true });
+  const unpress = () => { clearTimeout(pressTimer); $('rows').querySelectorAll('.pressing').forEach((one) => one.classList.remove('pressing')); };
+  ['touchmove', 'touchend', 'touchcancel'].forEach((name) => $('rows').addEventListener(name, unpress, { passive: true }));
+
   root.FlaudePhoneCard.onLongPress($('rows'), (target) => {
     const el = target.closest ? target.closest('.prow') : null;
     if (!el || target.closest('.act') || openRow) return;
@@ -279,6 +308,9 @@
     if (!row) return;
     // The finger lifting after the hold is not a tap that opens the row.
     el.dataset.swiped = String(Date.now() + 1000);
+    unpress();
+    const picked = root.getSelection && root.getSelection();
+    if (picked) picked.removeAllRanges();
     peek(row);
   });
 
