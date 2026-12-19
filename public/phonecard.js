@@ -25,7 +25,10 @@
     function open(what) {
       actions = what.actions || [];
       body.innerHTML = `<h2>${escapeText(what.title)}</h2>${what.note ? `<p class="card-note">${escapeText(what.note)}</p>` : ''}${what.html || ''}`
-        + actions.map((one, i) => `<button type="button" class="card-act${one.quiet ? ' quiet' : ''}" data-i="${i}">${escapeText(one.label)}</button>`).join('');
+        + actions.map((one, i) => `<button type="button" class="card-act${one.quiet ? ' quiet' : ''}${one.swatch && one.swatch.length ? ' swatched' : ''}" data-i="${i}">`
+          + `${one.swatch && one.swatch.length ? `<span class="sw">${one.swatch.map((c) => `<i data-c="${escapeText(c)}"></i>`).join('')}</span>` : ''}${escapeText(one.label)}</button>`).join('');
+      // The page allows no style written into its markup: each swatch is given its colour here.
+      body.querySelectorAll('.sw i').forEach((el) => { el.style.background = el.dataset.c; });
       sheet.classList.remove('pulled');
       veil.hidden = false;
     }

@@ -222,3 +222,17 @@ html[data-motion="off"] #card .card { animation: none; }
 .theme-pick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 44px; padding: 0; }
 .theme-pick i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); background: conic-gradient(var(--accent) 0 50%, var(--fg) 50% 75%, var(--soft) 75%); }
 .theme-pick:active { opacity: .6; }
+
+/* The theme's wallpaper behind the list; the conversation, files and more keep a plain page to read on. */
+html:has(body.phone), body.phone { background: var(--desk, var(--bg)); }
+#phone-wall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+body.phone #views, body.phone #tabs { position: relative; z-index: 1; }
+#view-thread, #view-files, #view-more { background: var(--bg); }
+#view-list .top, body.phone #tabs { background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+#rows .row { background: color-mix(in srgb, var(--bg) 80%, transparent); }
+#rows .tray { text-shadow: 0 0 6px var(--bg); }
+#rows .prow:not(.slid) .acts, #rows .prow:not(.slid) .lacts { visibility: hidden; }
+/* Each theme in the menu with a few of its colours. */
+.card-act.swatched { display: flex; align-items: center; gap: 12px; }
+.card-act .sw { display: inline-flex; flex: none; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); }
+.card-act .sw i { width: 12px; height: 24px; }

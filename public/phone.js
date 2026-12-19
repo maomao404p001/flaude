@@ -27,7 +27,28 @@
     const found = themeList.find((one) => one.name === name);
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta && found && found.vars && found.vars.bg) meta.setAttribute('content', found.vars.bg);
+    drawWall(found || { name });
   }
+
+  // The theme's own wallpaper (public/wall.js, the drawing the desk shows) behind the list.
+  const WALL_VARS = ['desk', 'bg', 'soft', 'line', 'faint', 'fg', 'mid', 'dim', 'accent', 'ask', 'red', 'yellow', 'green'];
+  function drawWall(found) {
+    const canvas = $('phone-wall');
+    if (!canvas || !root.FlaudeWall) return;
+    const seen = root.getComputedStyle(doc.documentElement);
+    const vars = Object.fromEntries(WALL_VARS.map((key) => [key, seen.getPropertyValue(`--${key}`).trim()]));
+    const w = root.innerWidth;
+    const h = root.innerHeight;
+    const scale = Math.min(2, root.devicePixelRatio || 1);
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const isDark = found.dark === undefined ? seen.colorScheme !== 'light' : found.dark;
+    root.FlaudeWall.paint(ctx, root.FlaudeWall.styleFor(found), vars, isDark, w, h);
+  }
+  let wallTimer = 0;
+  root.addEventListener('resize', () => { clearTimeout(wallTimer); wallTimer = setTimeout(theme, 150); });
   theme();
   dark.addEventListener('change', theme);
 
@@ -229,6 +250,7 @@
     const body = el.querySelector('.row');
     body.style.transition = animate ? 'transform var(--t-mid, .2s) ease-out' : 'none';
     body.style.transform = px ? `translateX(${px}px)` : '';
+    el.classList.toggle('slid', Boolean(px));
   }
   function shut() { if (openRow) { slide(openRow, 0, true); openRow = null; openAt = 0; } }
   let touch = null;
@@ -582,7 +604,7 @@
       title: '配色',
       note: '只記在這支手機上。',
       actions: [{ label: `跟著手機的深淺色${mine ? '' : '　✓ 使用中'}`, run: () => use('') }]
-        .concat(themeList.map((one) => ({ label: `${one.name}${one.own ? '（自己的）' : ''} · ${one.dark ? '暗' : '亮'}${inUse(one.name) ? '　✓ 使用中' : ''}`, run: () => use(one.name) }))),
+        .concat(themeList.map((one) => ({ label: `${one.name}${one.own ? '（自己的）' : ''} · ${one.dark ? '暗' : '亮'}${inUse(one.name) ? '　✓ 使用中' : ''}`, run: () => use(one.name), swatch: (one.vars ? ['bg', 'fg', 'accent', 'green', 'yellow', 'red'].map((key) => one.vars[key]) : []) }))),
     });
   }
   $('theme-pick').addEventListener('click', pickTheme);
