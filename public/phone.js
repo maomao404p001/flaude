@@ -166,7 +166,9 @@
       : `<span class="acts"><button type="button" class="act read" data-act="read"${unread ? '' : ' disabled'}>已讀</button><button type="button" class="act more" data-act="more">其他</button>`
         + `<button type="button" class="act close" data-act="${row.closedHere ? 'reopen' : 'close'}">${row.closedHere ? '放回' : '關閉'}</button>`
         + '<button type="button" class="act del" data-act="delete">刪除</button></span>');
-    const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : row.chat ? '<i class="state chat">聊天</i>' : '';
+    const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : row.chat ? '<i class="state chat">聊天</i>'
+      // Flaude's own work, not carried from a chat (that one says so in its name): it changes files right where it is.
+      : row.kind === 'conv' && !/（做事/.test(row.name || '') ? '<i class="state work">做事</i>' : '';
     return `<div class="prow swipes" data-n="${n}">${acts}`
       + `<div class="row${unread ? ' unread' : ''}${busy ? ' busy' : ''}" role="button" tabindex="0">`
       + `<span class="face${quiet ? ' plain' : ''}${square ? ' sq' : ''}${row.kind === 'session' && row.live ? ' term' : ''}">${escapeText(faceOf(row.name || ''))}</span>`

@@ -196,3 +196,4 @@ html[data-motion="off"] #card .card { animation: none; }
 /* A chat's question whether to take it to work: answered by typing 要, no button. */
 #thread .carry-ask { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--accent); font-size: calc(14px * var(--z)); }
 #rows .state.chat { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+#rows .state.work { color: #f0a020; border: 1px solid color-mix(in srgb, #f0a020 40%, transparent); }
