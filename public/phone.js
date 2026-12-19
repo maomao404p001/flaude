@@ -152,7 +152,9 @@
   function rowHtml(row, n, now) {
     const unread = row.unreadAt > 0;
     const busy = atWork(row);
-    const tag = tagOf({ ...row, oneSpace: true }, now);
+    // A row at work already says so in its 做事中 badge; the corner does not say it twice.
+    const told = tagOf({ ...row, oneSpace: true }, now);
+    const tag = told === '在跑' ? '' : told;
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;
     const square = row.kind === 'conv' && !row.open && !quiet;
