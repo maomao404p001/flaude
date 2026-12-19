@@ -77,7 +77,9 @@
   let sort = readSort();
   const saveSort = () => { try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* this visit only */ } };
   let filter = (() => { try { return localStorage.getItem(FILTER_KEY) || 'all'; } catch { return 'all'; } })();
-  const setFilter = (key) => { filter = key; try { localStorage.setItem(FILTER_KEY, key); } catch { /* this visit only */ } drawList(); };
+  // 選取: several rows chosen at once, to put back, close or delete together. Null when not choosing.
+  let chosen = null;
+  const setFilter = (key) => { filter = key; chosen = null; try { localStorage.setItem(FILTER_KEY, key); } catch { /* this visit only */ } drawList(); };
 
   const isDeleted = (row) => Boolean(sort.deleted[row.id]);
   /** Closed: put away here, or a conversation closed on the desk, unless something new came since. */
@@ -200,8 +202,10 @@
     $('rows').querySelectorAll('.prow').forEach((el) => {
       const row = shown[Number(el.dataset.n)];
       if (row && row.kind === 'conv') el.querySelector('.row').style.setProperty('--h', hueOf(row.slot).toFixed(1));
+      if (row && chosen) el.classList.toggle('chosen', chosen.has(row.id));
     });
     openRow = null;
+    drawPick();
   }
 
   // Swiping a row to the left uncovers 已讀 其他 關閉 刪除, to the right 釘選; one row open at a time; a tap elsewhere closes it.
@@ -218,7 +222,7 @@
   let touch = null;
   $('rows').addEventListener('touchstart', (event) => {
     const el = event.target.closest('.prow.swipes');
-    if (!el || event.target.closest('.act')) { touch = null; return; }
+    if (!el || chosen || event.target.closest('.act')) { touch = null; return; }
     const t = event.touches[0];
     touch = { el, x: t.clientX, y: t.clientY, from: el === openRow ? openAt : 0, way: '' };
   }, { passive: true });
@@ -310,7 +314,7 @@
 
   root.FlaudePhoneCard.onLongPress($('rows'), (target) => {
     const el = target.closest ? target.closest('.prow') : null;
-    if (!el || target.closest('.act') || openRow) return;
+    if (!el || target.closest('.act') || openRow || chosen) return;
     const row = shown[Number(el.dataset.n)];
     if (!row) return;
     // The finger lifting after the hold is not a tap that opens the row.
@@ -496,11 +500,65 @@
     if (button) { if (row && !button.disabled) act(button.dataset.act, row); return; }
     if (Date.now() - Number(el.dataset.swiped || 0) < 400) return;
     if (openRow) { shut(); return; }
+    if (row && chosen) {
+      if (chosen.has(row.id)) chosen.delete(row.id); else chosen.add(row.id);
+      el.classList.toggle('chosen', chosen.has(row.id));
+      drawPick();
+      return;
+    }
     if (row) openConv(row.id);
   });
   $('file-rows').addEventListener('click', (event) => { const el = event.target.closest('.prow'); if (el) openFile(Face.filesOf(files)[Number(el.dataset.n)]); });
   $('file-back').addEventListener('click', drawFiles);
   $('new-work').addEventListener('click', newWork);
+
+  /** The bar of 選取: how many are chosen, and what can be done to them all in this category. */
+  function drawPick() {
+    const on = Boolean(chosen);
+    $('view-list').classList.toggle('picking', on);
+    $('pick-mode').textContent = on ? '完成' : '選取';
+    $('pick-bar').hidden = !on;
+    $('new-work').hidden = on;
+    if (!on) return;
+    const here = categoryOf();
+    const acts = here.deleted ? [['restore', '放回來']]
+      : here.key === 'closed' ? [['reopen', '放回'], ['delete', '刪除']]
+        : [['read', '已讀'], ['close', '關閉'], ['delete', '刪除']];
+    const none = chosen.size === 0;
+    $('pick-count').textContent = none ? '點對話來選' : `已選 ${chosen.size} 個`;
+    $('pick-all').textContent = shown.length && shown.every((row) => chosen.has(row.id)) ? '全不選' : '全選';
+    $('pick-acts').innerHTML = acts.map(([key, label]) => `<button type="button" data-pick="${key}" class="${key}"${none ? ' disabled' : ''}>${label}</button>`).join('');
+  }
+
+  /** One thing done to every chosen row; the phone's own marks at once, the desk's (read, close) one by one. */
+  async function pickDo(name) {
+    const picked = shown.filter((row) => chosen.has(row.id));
+    if (!picked.length) return;
+    if (name === 'delete' && !root.confirm(`從清單刪除這 ${picked.length} 個對話？\n電腦上的對話不會被刪掉，在「已刪除」可以放回來。`)) return;
+    const key = { close: 'closed', reopen: 'closed', delete: 'deleted', restore: 'deleted' }[name];
+    if (key) {
+      const next = { ...sort[key] };
+      picked.forEach((row) => { if (name === 'close' || name === 'delete') next[row.id] = Date.now(); else delete next[row.id]; });
+      sort = { ...sort, [key]: next };
+      saveSort();
+    }
+    try {
+      if (name === 'read') await Promise.all(picked.filter((row) => row.unreadAt > 0).map((row) => post('/api/read', { id: row.id })));
+      if (name === 'close') await Promise.all(picked.filter((row) => row.kind === 'conv' && (row.open || row.kept)).map((row) => post('/api/close', { id: row.id })));
+    } catch (err) { onNotice(err.message); }
+    const said = { read: '標為已讀', close: '關閉', reopen: '放回全部', delete: '刪除', restore: '放回來' }[name];
+    onNotice(`${picked.length} 個對話${said}了`);
+    chosen = null;
+    drawList();
+    loadList();
+  }
+  $('pick-mode').addEventListener('click', () => { shut(); chosen = chosen ? null : new Set(); drawList(); });
+  $('pick-all').addEventListener('click', () => {
+    const all = shown.length && shown.every((row) => chosen.has(row.id));
+    chosen = all ? new Set() : new Set(shown.map((row) => row.id));
+    drawList();
+  });
+  $('pick-acts').addEventListener('click', (event) => { const button = event.target.closest('[data-pick]'); if (button && !button.disabled) pickDo(button.dataset.pick); });
   $('list-pick').addEventListener('click', () => pickFilter(lastAll));
   $('tabs').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-tab]');

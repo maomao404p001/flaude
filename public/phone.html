@@ -22,9 +22,10 @@
 <body class="phone">
 <main id="views">
   <section id="view-list" class="view">
-    <header class="top"><button type="button" id="list-pick" class="title-pick" aria-label="要看哪些對話"><span id="list-title">全部</span><i class="caret"></i></button></header>
+    <header class="top"><button type="button" id="list-pick" class="title-pick" aria-label="要看哪些對話"><span id="list-title">全部</span><i class="caret"></i></button><button type="button" id="pick-mode" class="pick-mode">選取</button></header>
     <div class="pscroll" id="list-scroll"><div id="ptr" aria-hidden="true"><span id="ptr-text">下拉重新整理</span></div><div id="rows"></div></div>
     <button type="button" id="new-work" class="fab" aria-label="開一個新對話">+</button>
+    <div id="pick-bar" hidden><button type="button" id="pick-all">全選</button><span id="pick-count"></span><span id="pick-acts"></span></div>
   </section>
   <section id="view-thread" class="view" hidden>
     <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><h1 id="thread-name"></h1></header>
