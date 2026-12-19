@@ -72,7 +72,7 @@
   const SORT_KEY = 'flaude.phone.sort';
   const FILTER_KEY = 'flaude.phone.filter';
   const readSort = () => {
-    try { const got = JSON.parse(localStorage.getItem(SORT_KEY) || '{}'); return { folders: got.folders || [], of: got.of || {}, closed: got.closed || {}, deleted: got.deleted || {} }; } catch { return { folders: [], of: {}, closed: {}, deleted: {} }; }
+    try { const got = JSON.parse(localStorage.getItem(SORT_KEY) || '{}'); return { folders: got.folders || [], of: got.of || {}, closed: got.closed || {}, deleted: got.deleted || {}, pinned: got.pinned || {} }; } catch { return { folders: [], of: {}, closed: {}, deleted: {}, pinned: {} }; }
   };
   let sort = readSort();
   const saveSort = () => { try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* this visit only */ } };
@@ -156,16 +156,19 @@
     const there = row.kind === 'conv' ? row.open || row.kept : row.live;
     const quiet = !there && !unread && !busy;
     const square = row.kind === 'conv' && !row.open && !quiet;
-    const acts = row.deletedHere
+    const pinned = Boolean(sort.pinned[row.id]);
+    // Swiped to the right: 釘選. To the left: 已讀, 其他, 關閉, 刪除.
+    const left = `<span class="lacts"><button type="button" class="act pin" data-act="${pinned ? 'unpin' : 'pin'}">${pinned ? '取消釘選' : '釘選'}</button></span>`;
+    const acts = left + (row.deletedHere
       ? '<span class="acts two"><button type="button" class="act back" data-act="restore">放回來</button><button type="button" class="act more" data-act="more">其他</button></span>'
-      : `<span class="acts"><button type="button" class="act more" data-act="more">其他</button>`
+      : `<span class="acts"><button type="button" class="act read" data-act="read"${unread ? '' : ' disabled'}>已讀</button><button type="button" class="act more" data-act="more">其他</button>`
         + `<button type="button" class="act close" data-act="${row.closedHere ? 'reopen' : 'close'}">${row.closedHere ? '放回' : '關閉'}</button>`
-        + '<button type="button" class="act del" data-act="delete">刪除</button></span>';
+        + '<button type="button" class="act del" data-act="delete">刪除</button></span>');
     const mark = busy ? '<i class="state busy">做事中</i>' : unread ? '<i class="badge"></i>' : row.app ? '<i class="state app">App</i>' : '';
     return `<div class="prow swipes" data-n="${n}">${acts}`
       + `<div class="row${unread ? ' unread' : ''}${busy ? ' busy' : ''}" role="button" tabindex="0">`
       + `<span class="face${quiet ? ' plain' : ''}${square ? ' sq' : ''}${row.kind === 'session' && row.live ? ' term' : ''}">${escapeText(faceOf(row.name || ''))}</span>`
-      + `<div class="rb"><div class="r1"><span class="rn">${escapeText(row.name || '')}</span><span class="when">${escapeText(tag)}</span></div>`
+      + `<div class="rb"><div class="r1">${pinned ? '<i class="pinned" aria-label="釘選">📌</i>' : ''}<span class="rn">${escapeText(row.name || '')}</span><span class="when">${escapeText(tag)}</span></div>`
       + `<div class="r2"><span class="ru">${escapeText(underline(row))}</span>${mark}</div></div></div></div>`;
   }
 
@@ -180,7 +183,10 @@
     lastAll = marked;
     const picked = categoryOf();
     $('list-title').textContent = picked.label;
-    shown = marked.filter((row) => (picked.deleted ? row.deletedHere : !row.deletedHere && picked.keep(row, row.closedHere)));
+    const kept = marked.filter((row) => (picked.deleted ? row.deletedHere : !row.deletedHere && picked.keep(row, row.closedHere)));
+    // Pinned ones first, the last pinned on top; the rest in the desk's order.
+    const pinAt = (row) => sort.pinned[row.id] || 0;
+    shown = kept.filter(pinAt).sort((a, b) => pinAt(b) - pinAt(a)).concat(kept.filter((row) => !pinAt(row)));
     const empty = picked.key === 'all' ? '還沒有對話。按右下角的 + 開一個。'
       : picked.folder ? `「${picked.label}」裡還沒有對話。在對話上往左滑，按「其他」加進來。` : `「${picked.label}」裡沒有對話。`;
     $('rows').innerHTML = shown.length ? shown.map((row, n) => rowHtml(row, n, now)).join('') : `<p class="none">${escapeText(empty)}</p>`;
@@ -192,21 +198,23 @@
     openRow = null;
   }
 
-  // Swiping a row to the left uncovers its buttons; one row open at a time; a tap elsewhere closes it.
-  const ACTS_PX = 240;
+  // Swiping a row to the left uncovers 已讀 其他 關閉 刪除, to the right 釘選; one row open at a time; a tap elsewhere closes it.
+  const ACTS_PX = 300;
+  const PIN_PX = 92;
   let openRow = null;
+  let openAt = 0;
   function slide(el, px, animate) {
     const body = el.querySelector('.row');
     body.style.transition = animate ? 'transform var(--t-mid, .2s) ease-out' : 'none';
     body.style.transform = px ? `translateX(${px}px)` : '';
   }
-  function shut() { if (openRow) { slide(openRow, 0, true); openRow = null; } }
+  function shut() { if (openRow) { slide(openRow, 0, true); openRow = null; openAt = 0; } }
   let touch = null;
   $('rows').addEventListener('touchstart', (event) => {
     const el = event.target.closest('.prow.swipes');
     if (!el || event.target.closest('.act')) { touch = null; return; }
     const t = event.touches[0];
-    touch = { el, x: t.clientX, y: t.clientY, from: el === openRow ? -ACTS_PX : 0, way: '' };
+    touch = { el, x: t.clientX, y: t.clientY, from: el === openRow ? openAt : 0, way: '' };
   }, { passive: true });
   $('rows').addEventListener('touchmove', (event) => {
     if (!touch) return;
@@ -216,7 +224,7 @@
     if (!touch.way && Math.hypot(dx, dy) > 10) touch.way = Math.abs(dx) > Math.abs(dy) ? 'across' : 'down';
     if (touch.way !== 'across') return;
     if (openRow && openRow !== touch.el) shut();
-    slide(touch.el, Math.max(-ACTS_PX - 24, Math.min(0, touch.from + dx)), false);
+    slide(touch.el, Math.max(-ACTS_PX - 24, Math.min(PIN_PX + 24, touch.from + dx)), false);
   }, { passive: true });
   $('rows').addEventListener('touchend', (event) => {
     if (!touch) return;
@@ -224,11 +232,54 @@
     touch = null;
     if (way !== 'across') return;
     const at = from + (event.changedTouches[0].clientX - x);
-    const open = at < -ACTS_PX / 3;
-    slide(el, open ? -ACTS_PX : 0, true);
-    openRow = open ? el : null;
+    const to = at < -ACTS_PX / 3 ? -ACTS_PX : at > PIN_PX / 2 ? PIN_PX : 0;
+    slide(el, to, true);
+    openRow = to ? el : null;
+    openAt = to;
     // The tap that a swipe ends in is not a tap on the row.
     el.dataset.swiped = String(Date.now());
+  });
+
+  // Held down on a row, as a chat app: the conversation's last words in a card over the list, without opening it.
+  const PEEK_ITEMS = 8;
+  let peeking = null;
+  function closePeek() { $('peek').hidden = true; peeking = null; }
+  async function peek(row) {
+    peeking = row;
+    const pinned = Boolean(sort.pinned[row.id]);
+    $('peek-name').textContent = row.name || '';
+    $('peek-body').innerHTML = '<p class="none">讀取中…</p>';
+    $('peek-acts').innerHTML = '<button type="button" data-peek="open" class="go">打開對話</button>'
+      + (row.unreadAt > 0 ? '<button type="button" data-peek="read">已讀</button>' : '')
+      + `<button type="button" data-peek="${pinned ? 'unpin' : 'pin'}">${pinned ? '取消釘選' : '釘選'}</button>`;
+    $('peek').hidden = false;
+    try {
+      const got = await get(`/api/peek?id=${encodeURIComponent(row.id)}`);
+      if (peeking !== row) return;
+      const said = (got.items || []).filter((item) => (item.kind === 'user' || item.kind === 'text') && String(item.text || '').trim()).slice(-PEEK_ITEMS);
+      $('peek-body').innerHTML = said.length ? said.map((item) => {
+        const text = String(item.text).trim();
+        return `<div class="pk ${item.kind === 'user' ? 'me' : 'it'}">${escapeText(text.length > 600 ? `${text.slice(0, 600)}…` : text)}</div>`;
+      }).join('') : '<p class="none">還沒有內容</p>';
+      $('peek-body').scrollTop = $('peek-body').scrollHeight;
+    } catch (err) { $('peek-body').innerHTML = `<p class="none">${escapeText(err.message)}</p>`; }
+  }
+  $('peek').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-peek]');
+    if (!button) { if (!event.target.closest('.peek-card')) closePeek(); return; }
+    const row = peeking;
+    closePeek();
+    if (!row) return;
+    if (button.dataset.peek === 'open') openConv(row.id); else act(button.dataset.peek, row);
+  });
+  root.FlaudePhoneCard.onLongPress($('rows'), (target) => {
+    const el = target.closest ? target.closest('.prow') : null;
+    if (!el || target.closest('.act') || openRow) return;
+    const row = shown[Number(el.dataset.n)];
+    if (!row) return;
+    // The finger lifting after the hold is not a tap that opens the row.
+    el.dataset.swiped = String(Date.now() + 1000);
+    peek(row);
   });
 
   async function act(name, row) {
@@ -241,6 +292,9 @@
     };
     try {
       if (name === 'more') { moreFor(row); return; }
+      if (name === 'read') { await post('/api/read', { id: row.id }); }
+      if (name === 'pin') { mark('pinned', true); onNotice(`「${row.name}」釘選了`); }
+      if (name === 'unpin') { mark('pinned', false); onNotice(`「${row.name}」取消釘選了`); }
       if (name === 'close') {
         mark('closed', true);
         // A conversation of Flaude's own is closed on the desk too; it stays and is found again.
