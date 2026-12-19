@@ -16,13 +16,17 @@ async function latest() {
 
 self.addEventListener('push', (event) => {
   event.waitUntil(latest().then((note) => self.registration.showNotification(note.title, {
-    body: note.body, tag: note.conv || 'flaude', renotify: true, icon: '/icons/192.png', badge: '/icons/192.png', data: { conv: note.conv },
+    body: note.body, tag: note.conv || 'flaude', renotify: true, icon: '/icons/192.png', badge: '/icons/192.png', data: { conv: note.conv, app: note.app || '' },
   })));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const conv = event.notification.data && event.notification.data.conv;
+  const app = event.notification.data && event.notification.data.app;
+  // A Claude App conversation: straight to it in the app, where it is answered.
+  if (app) { event.waitUntil(self.clients.openWindow(app)); return; }
+  // One of Flaude's: open at it, the line to answer ready.
   const target = conv ? `/#c=${encodeURIComponent(conv)}` : '/';
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((open) => {
     const page = open.find((one) => new URL(one.url).origin === self.location.origin);

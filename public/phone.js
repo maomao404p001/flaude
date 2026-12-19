@@ -555,10 +555,21 @@
 
   // The desk's items of a conversation open in a tile there: the whole thread, not only its last exchange.
   root.FlaudePhone = { itemsOf: (id) => items[id] || null };
-  root.FlaudePhonePush.create(doc, { get, post, onNotice, onOpen: openConv });
+  /**
+   * A tap on a notice: into that conversation, the line to answer it ready under the finger. One the Claude App
+   * runs is answered there, so it goes to the app.
+   */
+  async function openFromNotice(id) {
+    if (!rows.length) await loadList();
+    const row = rowOf(id);
+    if (row && row.app) { root.location.href = row.app; return; }
+    openConv(id);
+    setTimeout(() => { if (!$('composer').hidden) $('say').focus(); }, 300);
+  }
+  root.FlaudePhonePush.create(doc, { get, post, onNotice, onOpen: openFromNotice });
   // Opened by a tap on a notice (public/phonesw.js): straight into that conversation.
   const fromNotice = root.FlaudePhonePush.convFromHash(root.location, root.history);
-  if (fromNotice) openConv(fromNotice); else show('list');
-  root.addEventListener('hashchange', () => { const conv = root.FlaudePhonePush.convFromHash(root.location, root.history); if (conv) openConv(conv); });
+  if (fromNotice) openFromNotice(fromNotice); else show('list');
+  root.addEventListener('hashchange', () => { const conv = root.FlaudePhonePush.convFromHash(root.location, root.history); if (conv) openFromNotice(conv); });
   connect();
 })(self);

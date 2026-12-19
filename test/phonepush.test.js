@@ -158,3 +158,17 @@ test('a session in a terminal or a Claude app that finishes knocks too, with how
   await r.push.idle();
   assert.deepEqual(r.push.handle('GET', '/api/push/latest', {}, r.device).body.note.body, '溫度面板\n改好了');
 });
+
+test('a Claude App session\'s notice carries its link there; anything but a claude.ai session link is dropped', async () => {
+  const r = rig();
+  const id = 'aaaaaaaa-0000-4000-8000-000000000002';
+  r.push.onEvent('outside', { id, kind: 'session', name: 'App', mode: 'chat', asking: 0 });
+  r.push.onEvent('outside', { id, kind: 'session', name: 'App', mode: 'idle', asking: 0, app: 'https://claude.ai/code/session_016KF7tEfEQx' });
+  await r.push.idle();
+  assert.equal(r.push.handle('GET', '/api/push/latest', {}, r.device).body.note.app, 'https://claude.ai/code/session_016KF7tEfEQx');
+  const other = 'aaaaaaaa-0000-4000-8000-000000000003';
+  r.push.onEvent('outside', { id: other, kind: 'session', name: 'X', mode: 'chat', asking: 0 });
+  r.push.onEvent('outside', { id: other, kind: 'session', name: 'X', mode: 'idle', asking: 0, app: 'https://evil.example/x' });
+  await r.push.idle();
+  assert.equal(r.push.handle('GET', '/api/push/latest', {}, r.device).body.note.app, undefined);
+});
