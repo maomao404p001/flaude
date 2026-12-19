@@ -468,7 +468,16 @@
   $('file-back').addEventListener('click', drawFiles);
   $('new-work').addEventListener('click', newWork);
   $('list-pick').addEventListener('click', () => pickFilter(lastAll));
-  $('tabs').addEventListener('click', (event) => { const button = event.target.closest('button[data-tab]'); if (button && !button.disabled) show(button.dataset.tab); });
+  $('tabs').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-tab]');
+    if (!button || button.disabled) return;
+    show(button.dataset.tab);
+    // 對話 is the home page: whatever category was picked, it comes back to 全部, at the top.
+    if (button.dataset.tab === 'list') {
+      if (filter !== 'all') setFilter('all');
+      $('list-scroll').scrollTop = 0;
+    }
+  });
   // Pulled down at the top of the list, as a chat app: let go past the line and the list is read again.
   const PULL_PX = 70;
   let pull = null;
