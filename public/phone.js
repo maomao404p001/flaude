@@ -72,7 +72,7 @@
   const SORT_KEY = 'flaude.phone.sort';
   const FILTER_KEY = 'flaude.phone.filter';
   const readSort = () => {
-    try { const got = JSON.parse(localStorage.getItem(SORT_KEY) || '{}'); return { folders: got.folders || [], of: got.of || {}, closed: got.closed || {}, deleted: got.deleted || {}, pinned: got.pinned || {} }; } catch { return { folders: [], of: {}, closed: {}, deleted: {}, pinned: {} }; }
+    try { const got = JSON.parse(localStorage.getItem(SORT_KEY) || '{}'); return { folders: got.folders || [], of: got.of || {}, closed: got.closed || {}, deleted: got.deleted || {}, pinned: got.pinned || {}, names: got.names || {} }; } catch { return { folders: [], of: {}, closed: {}, deleted: {}, pinned: {}, names: {} }; }
   };
   let sort = readSort();
   const saveSort = () => { try { localStorage.setItem(SORT_KEY, JSON.stringify(sort)); } catch { /* this visit only */ } };
@@ -264,6 +264,7 @@
     $('peek-acts').innerHTML = item('open', '💬', '打開對話')
       + (row.unreadAt > 0 ? item('read', '✓', '標為已讀') : '')
       + item(pinned ? 'unpin' : 'pin', '📌', pinned ? '取消釘選' : '釘選')
+      + item('rename', '✏️', '重新命名')
       + (row.deletedHere ? item('restore', '↩', '放回來') : item(row.closedHere ? 'reopen' : 'close', '🗂', row.closedHere ? '放回全部' : '關閉')
         + item('delete', '🗑', '刪除', 'del'));
     $('peek').hidden = false;
@@ -342,13 +343,26 @@
         onNotice(`「${row.name}」刪除了，在「已刪除」可以放回來`);
       }
       if (name === 'restore') { mark('deleted', false); onNotice(`「${row.name}」放回來了`); }
+      if (name === 'rename') {
+        const typed = root.prompt('新的名字（留空就用原本的名字）', row.name || '');
+        if (typed === null) return;
+        const named = typed.trim().slice(0, 80);
+        // Flaude's own conversation is renamed on the desk too; one from the Claude App or a terminal keeps its
+        // name there, and the phone shows the new one.
+        if (row.kind === 'conv') await post('/api/rename', { id: row.id, name: named });
+        const names = { ...sort.names };
+        if (named && row.kind !== 'conv') names[row.id] = named; else delete names[row.id];
+        sort = { ...sort, names };
+        saveSort();
+        onNotice(named ? `改名成「${named}」了` : '用回原本的名字了');
+      }
       drawList();
       await loadList();
     } catch (err) { onNotice(err.message); }
   }
 
   async function loadList() {
-    try { rows = (await get('/api/list')).rows || []; drawList(); } catch (err) { onNotice(err.message); }
+    try { rows = ((await get('/api/list')).rows || []).map((one) => (sort.names[one.id] ? { ...one, name: sort.names[one.id] } : one)); drawList(); } catch (err) { onNotice(err.message); }
   }
 
   function openConv(id) {
