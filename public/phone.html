@@ -38,7 +38,10 @@
     <p id="read-only" class="none" hidden>這一場開在終端機裡，手機上只能看。</p>
     <div id="composer">
       <div id="quote-chip" hidden><span id="quote-text"></span><button type="button" id="quote-drop" aria-label="不帶這一段">×</button></div>
+      <div id="att-chips" hidden></div>
       <div class="line-row">
+        <button type="button" id="attach" class="round" aria-label="傳檔案或圖片">＋</button>
+        <input type="file" id="attach-input" multiple hidden>
         <textarea id="say" rows="1" placeholder="說點什麼" aria-label="要說的話"></textarea>
         <button type="button" id="stop" class="round" aria-label="停下來" hidden></button>
         <button type="button" id="send" class="round" aria-label="送出"></button>

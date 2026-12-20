@@ -100,7 +100,7 @@ const WALL_BODY = 15 * 1024 * 1024;
 const TOOL_BODY = 600 * 1024;
 const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
-const BIG = { '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
+const BIG = { '/api/upload': SEND_BODY, '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
   missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
   login: 'Claude Code 還沒登入：在終端機執行 claude auth login',
@@ -413,6 +413,28 @@ function create(opts) {
     if (setup !== 'ok') refreshSetup();
   }
 
+  /**
+   * A file sent from the phone to talk about: kept in the data folder under its own name with the time in front,
+   * and its path given back, for the sentence to name so Claude reads it there.
+   */
+  const UPLOAD_MAX = 25 * 1024 * 1024;
+  function upload(res, body) {
+    const name = typeof body.name === 'string' ? path.basename(body.name).replace(/[\u0000-\u001f<>:"|?*\\/]/g, '_').trim().slice(-120) : '';
+    if (!name || /^\.+$/.test(name)) return sendJson(res, 400, { error: '檔名不對' });
+    if (typeof body.data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(body.data)) return sendJson(res, 400, { error: '檔案內容不對' });
+    const bytes = Buffer.from(body.data, 'base64');
+    if (!bytes.length) return sendJson(res, 400, { error: '檔案是空的' });
+    if (bytes.length > UPLOAD_MAX) return sendJson(res, 413, { error: '檔案太大（最多 25 MB）' });
+    const dir = path.join(opts.dataDir, 'uploads');
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const file = path.join(dir, `${stamp}-${name}`);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(file, bytes, { flag: 'wx' });
+    } catch (err) { return sendJson(res, 500, { error: `存不下來：${err.code || err.message}` }); }
+    return sendJson(res, 200, { path: file, size: bytes.length });
+  }
+
   async function send(res, body) {
     if (body.typed === true && typeof body.text === 'string' && body.text.trim().startsWith('!')) return command(res, body);
     const target = checkTarget(body, 'conv');
@@ -667,6 +689,7 @@ function create(opts) {
     const tries = await tried.post(pathname, body);
     if (tries) return sendJson(res, tries.status, tries.json);
     if (pathname === '/api/send') return send(res, body);
+    if (pathname === '/api/upload') return upload(res, body);
     // A conversation running in a terminal (tmux): the words typed into it there (lib/termsay.js).
     if (pathname === '/api/termsay') return termSay.say(String(body.id || ''), body.text).then((done) => sendJson(res, done.ok ? 200 : 409, done));
     if (pathname === '/api/termstop') return termSay.stop(String(body.id || '')).then((done) => sendJson(res, done.ok ? 200 : 409, done));

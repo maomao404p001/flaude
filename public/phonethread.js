@@ -28,6 +28,11 @@
     let quote = '';
     let answering = { askId: '', state: null };
     let sending = false;
+    // Pictures and files going with the next sentence: a picture as the desk pastes one, a file kept on the desk.
+    let atts = [];
+    const MAX_ATTS = 8;
+    const PIC_SIDE = 2048;
+    const FILE_MAX = 25 * 1024 * 1024;
     const list = createList(thread, { scroller: $('thread-scroll'), askState: (ask) => (ask.askId === answering.askId ? answering.state : null) });
 
     const row = () => rowOf(id);
@@ -91,6 +96,7 @@
     async function open(next) {
       id = next;
       quote = '';
+      dropAtts();
       answering = { askId: '', state: null };
       items = [];
       partial = false;
@@ -133,20 +139,35 @@
         const step = A.askStep(open, answering.askId === open.askId ? answering.state : A.startState(open), { key: 'Enter', typed: text });
         if (step.send) { line.value = ''; fit(); await answer(step.send); return; }
       }
-      if (!text && !quote) return;
+      if (!text && !quote && !atts.length) return;
       if (sending) return;
-      const live = !open && !quote && Face.saysYes(text) && root.FlaudeOffer.liveOffer(items, row());
+      if (atts.some((one) => one.loading)) { onNotice('圖片還在處理，等一下再送'); return; }
+      const live = !open && !quote && !atts.length && Face.saysYes(text) && root.FlaudeOffer.liveOffer(items, row());
       if (live) { line.value = ''; fit(); carry(id, live.name); return; }
       sending = true;
       try {
-        if (Face.inTerminal(row())) {
+        const term = Face.inTerminal(row());
+        // Pictures go along as the desk's pasted ones ([圖1]…); files, and every picture into a terminal, are kept
+        // on the desk first and named by their path for Claude to read there.
+        const pics = term ? [] : atts.filter((one) => one.pic);
+        const kept = [];
+        for (const one of atts.filter((att) => !pics.includes(att))) {
+          if (atts.length > 1) onNotice(`正在傳 ${one.name}…`);
+          kept.push((await post('/api/upload', { name: one.name, data: one.data })).path);
+        }
+        const marks = pics.map((one, i) => `[圖${i + 1}]`).join(' ');
+        const files = kept.map((where) => `附檔：${where}`).join('\n');
+        const said = [text, marks, files].filter(Boolean).join('\n') || (pics.length ? '看這張圖' : '');
+        if (term) {
           // Into the terminal it runs in, as typed there; a quote goes along in front of the words.
-          const words = quote ? `${quote.split('\n').map((l) => `> ${l}`).join('\n')}\n\n${text}` : text;
+          const words = quote ? `${quote.split('\n').map((l) => `> ${l}`).join('\n')}\n\n${said}` : said;
           await post('/api/termsay', { id, text: words });
           setTimeout(refresh, 1500);
-        } else await post('/api/send', { conv: id, text, typed: true, ...(quote ? { quote } : {}) });
+        } else await post('/api/send', { conv: id, text: said, typed: true, ...(quote ? { quote } : {}), ...(pics.length ? { images: pics.map((one) => ({ type: one.type, data: one.data })) } : {}) });
+        onNotice('');
         line.value = '';
         quote = '';
+        dropAtts();
         fit();
         drawBar();
       } catch (err) { onNotice(err.message); }
@@ -180,6 +201,67 @@
     function onItem(conv, item) { if (conv === id) { const follow = nearEnd(); items = Face.withItem(items, item); draw(follow); } }
     function onDelta(conv, itemId, text) { if (conv === id) { const follow = nearEnd(); items = Face.withDelta(items, itemId, text); draw(follow); } }
     function onConv(summary) { if (summary && summary.id === id) { $('thread-name').textContent = summary.name; drawBar(); } }
+
+    /** A picture made small enough to send (a phone photo is several MB): its longest side at most PIC_SIDE, as JPEG. */
+    function shrink(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const scale = Math.min(1, PIC_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+          const canvas = doc.createElement('canvas');
+          canvas.width = Math.round(img.naturalWidth * scale);
+          canvas.height = Math.round(img.naturalHeight * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(url);
+          resolve(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這張圖打不開')); };
+        img.src = url;
+      });
+    }
+    const asBase64 = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+      reader.onerror = () => reject(new Error('讀不到這個檔案'));
+      reader.readAsDataURL(file);
+    });
+
+    function drawAtts() {
+      $('att-chips').hidden = atts.length === 0;
+      $('att-chips').innerHTML = atts.map((one, n) => `<span class="att${one.pic ? ' pic' : ''}">`
+        + (one.pic ? `<img src="${one.url}" alt="">` : `<i>📄</i><b>${escapeText(one.name)}</b>`)
+        + `${one.loading ? '<em>…</em>' : ''}<button type="button" data-drop="${n}" aria-label="不傳這個">×</button></span>`).join('');
+    }
+    function dropAtts() { atts.forEach((one) => one.url && URL.revokeObjectURL(one.url)); atts = []; drawAtts(); }
+
+    async function addFiles(files) {
+      for (const file of files) {
+        if (atts.length >= MAX_ATTS) { onNotice(`一次最多 ${MAX_ATTS} 個`); break; }
+        if (file.size > FILE_MAX) { onNotice(`${file.name} 太大（最多 25 MB）`); continue; }
+        const pic = /^image\/(png|jpe?g|gif|webp|heic|heif)$/i.test(file.type);
+        const one = { pic, name: file.name || (pic ? 'photo.jpg' : 'file'), type: pic ? 'image/jpeg' : file.type, data: '', url: pic ? URL.createObjectURL(file) : '', loading: true };
+        atts = atts.concat(one);
+        drawAtts();
+        try {
+          // A GIF keeps its frames; every other picture is sent as a smaller JPEG.
+          if (pic && file.type === 'image/gif' && file.size < 5 * 1024 * 1024) { one.type = 'image/gif'; one.data = await asBase64(file); }
+          else one.data = pic ? await shrink(file) : await asBase64(file);
+          if (pic && !/\.(jpe?g|gif)$/i.test(one.name)) one.name = `${one.name.replace(/\.[^.]*$/, '') || 'photo'}.${one.type === 'image/gif' ? 'gif' : 'jpg'}`;
+          one.loading = false;
+        } catch (err) { onNotice(err.message); atts = atts.filter((other) => other !== one); }
+        drawAtts();
+      }
+    }
+    $('attach').addEventListener('click', () => $('attach-input').click());
+    $('attach-input').addEventListener('change', () => { const files = Array.from($('attach-input').files || []); $('attach-input').value = ''; addFiles(files); });
+    $('att-chips').addEventListener('click', (event) => {
+      const button = event.target.closest('[data-drop]');
+      if (!button) return;
+      const [gone] = atts.splice(Number(button.dataset.drop), 1);
+      if (gone && gone.url) URL.revokeObjectURL(gone.url);
+      drawAtts();
+    });
 
     line.addEventListener('input', fit);
     line.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && root.matchMedia('(hover: hover)').matches) { event.preventDefault(); say(); } });
