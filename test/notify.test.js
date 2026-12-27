@@ -126,3 +126,10 @@ test('Alt+Shift+N is the key, and the help sheet names it', () => {
   const row = KEY_GROUPS.flatMap((group) => group.rows).find((one) => one.keys === 'Alt+Shift+N');
   assert.match(row.does, /設定 → 系統 → 通知/);
 });
+
+test('a piece of work is said by what it is for, as its tile is titled', () => {
+  const job = { state: 'run', goal: '學測英文依題型練習' };
+  const said = run([conv({ mode: 'chat', job }), conv({ mode: 'chat', asking: 1, job: { ...job, state: 'wait' } })]);
+  assert.deepStrictEqual(said.map((one) => one.title), ['學測英文依題型練習 在等你回答']);
+  assert.deepStrictEqual(run([conv({ mode: 'chat', chat: true, job }), conv({ chat: true, job })]).map((one) => one.title), ['webshop 做完了'], 'a chat is never a piece of work');
+});

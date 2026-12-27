@@ -37,7 +37,7 @@ test('picker: a typed folder says whether it is there before Enter goes anywhere
 
 test('list: its foot says how many are closed and the key that shows them', () => {
   assert.equal(closedHint(0, false), '');
-  assert.equal(closedHint(1, false), '已關閉 1 · Ctrl+K H 顯示');
+  assert.equal(closedHint(1, false), '已關閉和健檢 1 · Ctrl+K H 顯示');
   assert.equal(closedHint(3, true), '');
 });
 
@@ -46,7 +46,7 @@ test('welcome: without codex or agy the other models are not offered, and the li
   assert.ok(!welcome.stepsFor(false).some((step) => step.id === 'others'));
   const all = welcome.stepsFor(false).reduce((state, step) => welcome.did(state, step.id), welcome.read(''));
   assert.equal(welcome.showing(all), false, 'done when every offered step is done');
-  const most = ['say', 'tile'].reduce((state, id) => welcome.did(state, id), welcome.read(''));
+  const most = ['say', 'more'].reduce((state, id) => welcome.did(state, id), welcome.read(''));
   assert.equal(welcome.showing(most), true, 'until then it stays');
 });
 

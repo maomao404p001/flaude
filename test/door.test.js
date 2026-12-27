@@ -286,3 +286,63 @@ test('door events: the four-hour check is told once when it comes due, and a que
     { id: 'b', form: 'plan', tool: 'ExitPlanMode', summary: '', detail: '', always: '', plan: '一、二', questions: [] });
   assert.equal(askOf([]), null);
 });
+
+test('door: a piece of work handed over is told when it begins, waits and is done, and is taken or vetoed through the door', async () => {
+  const t = await boot();
+  const heard = [];
+  const stream = t.door.events((event) => heard.push(event));
+  const page = (url, body) => fetch(`${t.base}${url}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((res) => res.json());
+  try {
+    assert.ok(await until(() => heard.some((event) => event.type === 'hello')));
+    const { id: conv } = await page('/api/new', { cwd: t.dataDir });
+    await page('/api/send', { conv, text: '報表加匯出', job: true });
+    assert.ok(await until(() => t.procs.length === 1 && t.procs[0].sent.length === 1, 10000));
+    const jobs = () => heard.filter((event) => event.type === 'job').map((event) => event.data);
+    assert.ok(await until(() => jobs().length === 1));
+    assert.deepEqual([jobs()[0].conv, jobs()[0].job.state, jobs()[0].words], [conv, 'run', '']);
+    // It stops on something that cannot be undone: told once, with the question.
+    t.reply(t.procs[0], '目的：報表可以匯出\n我自己決定：檔名用日期（好排序）\n要刪掉正式環境的舊報表，可以嗎？');
+    assert.ok(await until(() => jobs().length === 2));
+    const waits = jobs()[1];
+    assert.deepEqual([waits.job.state, waits.job.goal, waits.job.decisions], ['wait', '報表可以匯出', [{ text: '檔名用日期（好排序）', vetoed: false }]]);
+    assert.match(waits.words, /正式環境/);
+    // A yes said through the door: the work goes on, and its end is told with what it checked.
+    await t.door.say({ conv, text: '可以' });
+    assert.ok(await until(() => t.procs[0].sent.length === 2, 10000));
+    t.reply(t.procs[0], '做完：\n✓ 有匯出按鈕\n✗ 大檔還沒分批');
+    assert.ok(await until(() => jobs().length === 3));
+    assert.deepEqual([jobs()[2].job.state, jobs()[2].job.done], ['review', [{ text: '✓ 有匯出按鈕', ok: true }, { text: '✗ 大檔還沒分批', ok: false }]]);
+    assert.equal((await t.door.conversation(conv)).job.state, 'review');
+    await assert.rejects(t.door.job(conv, 'veto', 9), /找不到那個決定/);
+    await assert.rejects(t.door.job(conv, 'nope'), /不知道/);
+    await assert.rejects(t.door.job('c-nosuch', 'take'), /找不到/);
+    await t.door.job(conv, 'veto', 0);
+    assert.ok(await until(() => t.procs[0].sent.length === 3, 10000));
+    assert.match(t.procs[0].sent[2], /否決.*檔名用日期/);
+    assert.deepEqual((await t.door.conversation(conv)).job.decisions, [{ text: '檔名用日期（好排序）', vetoed: true }]);
+    t.reply(t.procs[0], '做完：\n✓ 改用流水號');
+    assert.ok(await until(() => jobs().length === 4));
+    assert.equal((await t.door.job(conv, 'take')).ok, true);
+    assert.equal((await t.door.conversation(conv)).job, null, 'taken: no longer a piece of work');
+    // Taken, its tile goes; it waits on the board under 今天收下的, with what it came to.
+    const row = (await fetch(`${t.base}/api/list`).then((res) => res.json())).rows.find((one) => one.id === conv);
+    assert.deepEqual([row.open, row.receipt.goal, row.receipt.ok, row.receipt.n], [false, '報表可以匯出', 1, 1]);
+    assert.equal(require('../public/preview.js').trayOf(row), 'taken');
+  } finally { stream.close(); t.stop(); }
+});
+
+test('door events: a piece of work that waits is told with the end of a long answer, and a list it checked only while it is done', () => {
+  const told = [];
+  const long = `${'分析'.repeat(1200)}\n要刪掉正式環境的舊報表，可以嗎？`;
+  const door = doorEvents({ tell: (type, data) => told.push([type, data]), row: () => ({ id: 'c-1', name: 'n', chat: false, answer: long }), ask: () => null });
+  const job = (state, over = {}) => ({ state, goal: 'g', criteria: [], not: '', decisions: [], vetoed: [], acts: 1, auto: 0, workMs: 0, done: [{ text: '✓ a', ok: true }], ...over });
+  door.onEvent('conv', { id: 'c-1', mode: 'chat', asking: 0, job: job('run') });
+  door.onEvent('conv', { id: 'c-1', mode: 'idle', asking: 0, job: job('wait') });
+  const waits = told.filter(([type]) => type === 'job').map(([, data]) => data);
+  assert.deepEqual(waits.map((one) => one.job.state), ['run', 'wait']);
+  assert.match(waits[1].words, /可以嗎？$/);
+  assert.ok(waits[1].words.length <= 1500);
+  assert.equal(waits[1].job.done, null, 'not done: no list');
+  door.onEvent('conv', { id: 'c-1', mode: 'idle', asking: 0, job: job('review') });
+  assert.deepEqual(told.filter(([type]) => type === 'job').pop()[1].job.done, [{ text: '✓ a', ok: true }]);
+});

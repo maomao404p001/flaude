@@ -21,20 +21,24 @@
     // The frame's line and its light while the tile works (style.css), cut where the header stands (public/framecut.js).
     + '<div class="cut" aria-hidden="true"><div class="edge"></div><div class="glow"></div></div>'
     + '<header class="th"><span class="where"><b class="kind"></b><span class="wn"></span></span><span class="st"></span><span class="mdl" title="這一格用的模型。打 /model 換"></span><span class="pm" role="button" tabindex="0" data-tip="pm"></span><span class="turns" tabindex="0" data-tip="turns"></span><span class="bag" tabindex="0" data-tip="bag"></span></header>'
-    + '<div class="scroll" tabindex="-1"><div class="col"><div class="hello"></div><div class="thread"></div><div class="trybar" hidden><button type="button" class="ac-key trygo">還沒做的，挑幾件去做 <b>Alt+Shift+J</b></button></div></div><div class="room"></div>'
+    + '<div class="scroll" tabindex="-1"><div class="col"><div class="hello"></div><div class="thread"></div><div class="dobar" hidden></div><div class="trybar" hidden><button type="button" class="ac-key trygo">還沒做的，挑幾件去做 <b>Alt+Shift+J</b></button></div></div><div class="room"></div>'
     // The end out of sight, said at the bottom of the view (public/follow.js); it takes no room itself.
     + '<div class="tailbox"><button type="button" class="tail" hidden></button></div></div>'
     // The working line: out of the thread, so however far it is scrolled the line stays above the input.
     + '<div class="pulse" role="status" hidden><div class="col"><i class="pd"></i><span class="pw"></span><span class="secs"></span><span class="pk">Esc 停</span></div></div>'
     // What is out in copies of the project (public/picks.js): here until it is taken, however far its card has scrolled.
     + '<div class="outbar" hidden><div class="col"></div></div>'
+    // Sentences waiting their turn (public/answer.js): here, not in the thread, until their turn begins.
+    // A piece of work handed over (public/jobbar.js): what it is for, what Claude picked by itself, 收下.
+    + '<div class="jobbar" hidden><div class="col"></div></div>'
+    + '<div class="qwait" hidden><div class="col"></div></div>'
     + '<div class="box"><div class="col">'
     + '<div class="quote" hidden><span class="qt"></span><button class="qd" type="button" title="Esc">不引用</button></div>'
     + '<div class="carry" hidden><span class="ct"></span><button class="cd" type="button" title="Esc">不帶了</button></div>'
     + '<div class="pics" hidden></div>'
     + '<div class="line"><span class="prompt">&gt;</span><textarea rows="1" aria-label="訊息" placeholder="說點什麼"></textarea></div>'
     + '</div></div></div>'
-    + '<div class="label"><i class="dot"></i><span class="nm"></span><span class="pl"></span><button type="button" class="ub" title="這個回覆還沒讀。點一下標為已讀（Alt+A）">未讀</button></div>';
+    + '<div class="label"><i class="dot"></i><span class="nm"></span><span class="jb"></span><span class="pl"></span><button type="button" class="ub" title="這個回覆還沒讀。點一下標為已讀（Alt+A）">未讀</button></div>';
 
   const mark = (n) => `[圖${n}]`;
   // The empty line of a tile that works in a project: the second key, which no button names until something is done.
@@ -48,10 +52,10 @@
     const steps = stepsFor(hasModels).map((step) => `<li class="${welcome.done[step.id] ? 'done' : ''}"><span class="tick">${welcome.done[step.id] ? '[x]' : '[ ]'}</span>`
       + `<span class="td">${escapeHtml(step.does)}</span><kbd>${escapeHtml(step.keys)}</kbd></li>`).join('');
     return root.FlaudeMark.html()
-      + '<p class="lead">用鍵盤跟 Claude 說話、做事，一格是一場對話。</p>'
+      + '<p class="lead">跟 Claude 說話、叫它做事。你只要按 Enter，它做完一步會自己接下一步。</p>'
       + `<p class="dim">試試這幾件事，做過的會打勾：</p><ul class="todo">${steps}</ul>`
       + '<p class="dim">先在聊天裡想清楚（輕、便宜），有結論再按 <kbd>Alt+G</kbd> 帶去專案裡動手；做到一半想討論方向，也是 <kbd>Alt+G</kbd> 帶去旁邊聊。</p>'
-      + '<p class="dim">都做過就不再出現。<button type="button" class="wx">不用了，收起來</button></p>';
+      + '<p class="dim">都做過就不再出現。右上角的 <kbd>?</kbd> 隨時能再看說明。<button type="button" class="wx">不用了，收起來</button></p>';
   }
 
   /** An empty tile says what kind it is, in one line. */
@@ -99,7 +103,114 @@
     // 交給 cards (public/handcard.js): a job for another project, one press away.
     const hands = root.FlaudeHandCard.create(q('.thread'), { textAt: answers.textAt, names: offers.names,
       onGo: (card) => offers.hand({ id, ...card }), onOpen: (other) => offers.open(other) });
-    const decorate = () => { answers.decorate(); hands.draw(); };
+    const decorate = () => { answers.decorate(); hands.draw(); drawWaiting(); drawDoAll(); };
+
+    /**
+     * One sentence, then what answered it: a sentence waiting its turn goes above the line, and comes into the thread
+     * where its turn begins, after the last thing the turn before did (heardAfter, lib/conversation.js).
+     */
+    function placeSentences() {
+      const thread = q('.thread');
+      const strip = q('.qwait .col');
+      const nodeOf = (key) => el.querySelector(`.msg[data-id="${CSS.escape(key)}"]`);
+      let held = 0;
+      order.forEach((key) => {
+        const item = items[key];
+        const node = item && item.kind === 'user' ? nodeOf(key) : null;
+        if (!node) return;
+        if (root.FlaudeAnswer.waiting(item)) { held += 1; if (node.parentElement !== strip) strip.appendChild(node); return; }
+        const anchor = item.heardAfter ? thread.querySelector(`:scope > [data-id="${CSS.escape(item.heardAfter)}"]`) : null;
+        // A date may stand between them (public/stamp.js).
+        const next = anchor ? anchor.nextElementSibling : null;
+        const beside = next && next.dataset.id === `day-${key}` ? next.nextElementSibling : next;
+        if (anchor) { if (beside !== node) anchor.after(node); } else if (node.parentElement !== thread) thread.appendChild(node);
+      });
+      list.placeDays();
+      q('.qwait').hidden = held === 0;
+    }
+
+    /** A sentence waiting its turn says so, with where else it can go: done now in a copy, or not at all. */
+    function drawWaiting() {
+      const canMove = Boolean(summary) && !summary.chat;
+      el.querySelectorAll('.thread > .msg.user, .qwait .msg.user').forEach((bubble) => {
+        const was = bubble.querySelector(':scope > .qmv');
+        const wanted = bubble.parentElement === q('.qwait .col');
+        if (!wanted) { if (was) was.remove(); return; }
+        if (was) return;
+        const bar = doc.createElement('span');
+        bar.className = 'qmv';
+        // Flaude's own 繼續 (lib/onward.js): it goes by itself in a moment; × keeps it from going.
+        const own = bubble.classList.contains('auto');
+        const item = items[bubble.dataset.id];
+        const at = item && Number(item.at) > 0 ? Number(item.at) : Date.now();
+        bar.innerHTML = own ? `<span class="dim qleft" data-at="${at}"></span><button type="button" class="qx" title="不要自動接續，停在這裡（Esc 也可以）">×</button>`
+          : `<span class="dim">排隊中</span>${canMove ? '<button type="button" class="qgo" title="不等了：帶著這場說過的話，在專案的一份副本裡現在就做">改去副本做</button>' : ''}<button type="button" class="qx" title="不說這句了">×</button>`;
+        bubble.appendChild(bar);
+      });
+      countDown();
+    }
+
+    /** The seconds left before Flaude's own 繼續 goes, counted down while one waits. */
+    let counting = null;
+    function countDown() {
+      const left = () => el.querySelectorAll('.qwait .qleft');
+      const tick = () => {
+        const shown = left();
+        if (shown.length === 0 || !el.isConnected) { clearInterval(counting); counting = null; return; }
+        shown.forEach((span) => {
+          const secs = Math.max(0, Math.ceil((Number(span.dataset.at) - Date.now()) / 1000));
+          span.textContent = secs > 0 ? `它說要接著做，${secs} 秒後自動送出` : '送出中…';
+        });
+      };
+      tick();
+      if (!counting && left().length) counting = setInterval(tick, 250);
+    }
+
+    /** 都做: under an answer that waits on yeses, one press says yes to them all in one sentence (public/nod.js). */
+    function drawDoAll() {
+      const last = order.length ? items[order[order.length - 1]] : null;
+      const still = Boolean(summary) && summary.mode === 'idle' && !sending;
+      const yeses = still && last && last.kind === 'text' && root.FlaudeNod ? root.FlaudeNod.yesesOf(last.text) : [];
+      const bar = q('.dobar');
+      bar.hidden = yeses.length === 0;
+      // In a work tile the yes hands the work over whole (lib/job.js): it goes on to the end by itself.
+      const words = handsOver() ? `${yeses.length > 1 ? `都做（${yeses.length} 件）` : '好'}，交給它做完` : yeses.length > 1 ? `都做（${yeses.length} 件）` : '好，照做';
+      const html = yeses.length ? `<button type="button" class="ac-key dogo" title="${escapeHtml(yeses.map((one, i) => `${i + 1}. ${one.quote}`).join('\n'))}">${words}</button>` : '';
+      if (bar.dataset.html !== html) { bar.innerHTML = html; bar.dataset.html = html; }
+    }
+
+    /** A yes here starts a piece of work handed over: a work tile with none going on. */
+    const handsOver = () => Boolean(summary) && !summary.chat && !summary.job;
+
+    async function doAll() {
+      const last = order.length ? items[order[order.length - 1]] : null;
+      const saying = last && last.kind === 'text' ? root.FlaudeNod.doAllOf(last.text) : null;
+      if (!saying || sending) return;
+      if (input.value.trim() || pics.length || carrying) { onNotice('輸入框那邊還有東西沒送：先送出或清掉，再按'); input.focus(); return; }
+      sending = true;
+      decorate();
+      try {
+        const said = { text: saying.text, ...(saying.quote ? { quote: saying.quote } : {}) };
+        // Handed over (lib/job.js): the work goes on in a tile beside this one, and this one stays to talk in.
+        if (handsOver()) await post('/api/handover', { id, ...said }); else await post('/api/send', { conv: id, ...said });
+        onNotice(handsOver() ? '已交辦到旁邊那格，這一格可以接著聊' : '');
+        onDid('nod');
+      } catch (err) { onNotice(err.message); }
+      sending = false;
+      decorate();
+    }
+
+    /** 改去副本做 or × on a sentence waiting its turn. */
+    async function moveWaiting(button) {
+      const bubble = button.closest('.msg.user');
+      if (!bubble) return;
+      const toCopy = button.classList.contains('qgo');
+      if (toCopy) onNotice('正在開副本…');
+      try {
+        await post(toCopy ? '/api/tries/move' : '/api/tries/unqueue', { id, item: bubble.dataset.id });
+        onNotice('');
+      } catch (err) { onNotice(err.message); }
+    }
 
     /** 存檔: the answer into a markdown file of its own; a second press says where it is. */
     async function saveAnswer(msg) {
@@ -191,7 +302,12 @@
       root.FlaudeTurnLine.drawGauge(q('.bag'), summary);
       drawFrame(busy);
       drawPulse();
-      q('.nm').textContent = project && summary.name !== project ? `${project} › ${summary.name}` : summary.name;
+      const called = root.FlaudePreview.titleOf(summary);
+      q('.nm').textContent = project && called !== project ? `${project} › ${called}` : called;
+      q('.nm').title = called !== summary.name ? `${called}\n${summary.name}` : '';
+      const badge = root.FlaudePreview.badgeOf(summary);
+      q('.jb').textContent = badge.text;
+      q('.jb').className = badge.cls ? `jb ${badge.cls}` : 'jb';
       el.classList.toggle('busy', busy);
       el.classList.toggle('unread', summary.unreadAt > 0);
       drawHello();
@@ -223,7 +339,8 @@
 
     /** Folds what is finished; the row being read stays where it is (public/follow.js). */
     function drawFolds(force) {
-      const all = order.map((key) => items[key]);
+      placeSentences();
+      const all = root.FlaudeAnswer.shownOrder(order.map((key) => items[key]));
       folds.apply(all, Boolean(summary) && summary.mode !== 'idle', force);
       // What the turn says last is its answer, drawn as a card (public/answer.js).
       root.FlaudeAnswer.mark(q('.thread'), root.FlaudeAnswer.answersOf(all));
@@ -233,6 +350,7 @@
 
     function drawItem(itemId) {
       list.draw(items[itemId], summary ? summary.era : 0);
+      placeSentences();
       decorate();
       follow.settle();
     }
@@ -255,6 +373,7 @@
       drawOffer();
       drawLine();
       drawFolds();
+      jobs.draw();
     }
 
     /** The chat's latest answer, when it offers to take the work to a project and nothing has followed it. */
@@ -273,6 +392,8 @@
     function setItems(all) {
       items = Object.fromEntries(all.map((item) => [item.id, item]));
       order = all.map((item) => item.id);
+      // The thread is drawn anew: what waited above the line is drawn anew with it, not twice.
+      q('.qwait .col').textContent = '';
       list.drawAll(all, summary ? summary.era : 0);
       drawFolds(true);
       drawOffer();
@@ -345,7 +466,8 @@
         const chip = doc.createElement('span');
         chip.className = 'pic';
         const img = doc.createElement('img');
-        img.src = pic.url;
+        // A picture still being fetched back (a pasted copy) has its name before its face.
+        if (pic.url) img.src = pic.url;
         img.alt = '';
         const name = doc.createElement('b');
         name.textContent = `圖${pic.n}`;
@@ -389,10 +511,59 @@
       onNotice('');
     }
 
+    /** A picture of a sentence copied in another tile, fetched back from where the page shows it, as [圖n]. */
+    async function fetchPic(n, id) {
+      // Only this paste's own place: its mark may be gone and the number taken by another picture meanwhile.
+      const mine = (pic) => pic.n === n && pic.from === id && !pic.data;
+      const drop = () => { pics = pics.filter((pic) => !mine(pic)); drawPics(); };
+      try {
+        const res = await fetch(root.FlaudePicClip.addressOf(id));
+        const blob = res.ok ? await res.blob() : null;
+        if (!blob || !PIC_TYPES.includes(blob.type) || blob.size > MAX_PIC_BYTES) throw new Error('gone');
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+        // Set aside while an older sentence is looked at (↑): it is filled in there too.
+        if (draftPics) draftPics = draftPics.map((pic) => (mine(pic) ? { ...pic, type: blob.type, data } : pic));
+        // Its mark may have been taken out of the line meanwhile: then the picture is not wanted.
+        if (!pics.some(mine)) return;
+        pics = pics.map((pic) => (mine(pic) ? { ...pic, type: blob.type, data, url: URL.createObjectURL(blob) } : pic));
+        drawPics();
+      } catch {
+        if (draftPics) draftPics = draftPics.filter((pic) => !mine(pic));
+        if (!pics.some(mine)) return;
+        drop();
+        onNotice(`圖${n} 拿不回來了（Flaude 重開過，圖已經不在），只剩 [圖${n}] 這幾個字`);
+      }
+    }
+
+    /** Words copied from a sentence with pictures (public/picclip.js): the pictures come along, numbered after those in the line. */
+    function pasteCopied(event) {
+      const data = event.clipboardData;
+      // What is pasted over goes, and its pictures with it, before the new ones are counted.
+      const left = input.value.slice(0, input.selectionStart) + input.value.slice(input.selectionEnd);
+      const top = pics.filter((pic) => left.includes(mark(pic.n))).reduce((most, pic) => Math.max(most, pic.n), 0);
+      const plan = data ? root.FlaudePicClip.pasteOf(data.getData('text/plain'), data.getData('text/html'), top) : null;
+      if (!plan || plan.pics.length === 0) return false;
+      event.preventDefault();
+      setPics(pics.filter((pic) => left.includes(mark(pic.n))));
+      const room = Math.max(0, MAX_PICS - pics.length);
+      if (plan.pics.length > room) onNotice(`一句最多 ${MAX_PICS} 張圖，多的只留下字`);
+      insertAtCaret(plan.text);
+      const taken = plan.pics.slice(0, room);
+      pics = pics.concat(taken.map(({ n, id }) => ({ n, type: '', data: '', url: '', from: id })));
+      drawPics();
+      taken.forEach(({ n, id }) => fetchPic(n, id));
+      return true;
+    }
+
     function onPaste(event) {
       const found = Array.from(event.clipboardData ? event.clipboardData.items : [])
         .filter((entry) => entry.kind === 'file' && entry.type.startsWith('image/')).map((entry) => entry.getAsFile()).filter(Boolean);
-      if (found.length === 0) return;
+      if (found.length === 0) { pasteCopied(event); return; }
       event.preventDefault();
       found.forEach(addPic);
     }
@@ -430,7 +601,8 @@
     function onRecalled(text, backAtDraft) {
       drawLine();
       if (backAtDraft) { setPics((draftPics || []).filter((pic) => text.includes(mark(pic.n))).map(revive)); draftPics = null; fit(); return; }
-      if (draftPics === null) draftPics = pics.map(bare);
+      // A picture still being fetched back keeps where from, so it is filled in while set aside (fetchPic).
+      if (draftPics === null) draftPics = pics.map((pic) => ({ ...bare(pic), ...(pic.from ? { from: pic.from } : {}) }));
       setPics(root.FlaudeRecall.picsFor(sentPics, text).filter((pic) => text.includes(mark(pic.n))).map(revive));
       fit();
     }
@@ -457,7 +629,8 @@
       sending = false;
     }
 
-    async function send() {
+    /** @param {{here?:boolean}} [opts] here: said in this tile, whatever it is doing (a copy could not be made) */
+    async function send(opts = {}) {
       const typed = input.value;
       // /memory has no menu in this mode: it opens the sheet of what this tile's Claude carries instead.
       if (/^\/memory\s*$/.test(typed.trim())) { input.value = ''; fit(); drawLine(); onCarries(id); return; }
@@ -466,6 +639,11 @@
       if (!typed.trim() && !carrying && !sending && pics.length === 0 && !quote && acts.acceptOffer()) return;
       if (!typed.trim() && !carrying && !sending && pics.length === 0 && lostSentence()) { sayAgain(lostSentence()); return; }
       if ((!typed.trim() && !carrying) || sending) return;
+      const way = !opts.here && !carrying && root.FlaudeRoute ? root.FlaudeRoute.routeOf({ text: typed, busy: Boolean(summary) && summary.mode !== 'idle',
+        chat: !summary || summary.chat, quoted: Boolean(quote), items: order.map((key) => items[key]) }) : 'here';
+      // Said while it was still answering: the first-minute list ticks it off once it went, whichever way (public/welcome.js).
+      const whileBusy = Boolean(summary) && summary.mode !== 'idle';
+      if (way === 'copy') { sendIdea({ withTalk: true, whileBusy }); return; }
       const { text, used } = outgoing(typed);
       if (used.some((pic) => !pic.data)) { onNotice('圖片還在讀，再按一次 Enter'); return; }
       // Remembered before anything is sent: whatever becomes of it, the up arrow has it.
@@ -493,6 +671,7 @@
         heldPics.forEach((pic) => URL.revokeObjectURL(pic.url));
         onNotice('');
         if (!done) onDid('say');
+        if (!done && whileBusy) onDid('more');
       } catch (err) {
         onNotice(err.message);
         // Put back what was typed, unless something new has been typed meanwhile.
@@ -508,7 +687,7 @@
      * Ctrl+Enter: the line is done in a copy of the project now (public/picks.js), beside whatever this tile is doing.
      * The line is free at once for the next idea, or for a sentence here: a copy can take seconds to make.
      */
-    async function sendIdea() {
+    async function sendIdea({ withTalk = false, whileBusy = false } = {}) {
       const typed = input.value;
       if (!typed.trim()) { picks.take(); return; }
       const { text, used } = outgoing(typed);
@@ -527,9 +706,10 @@
       ideas = { n: ideas.n + 1, failed: ideas.n > 0 && ideas.failed };
       if (!ideas.failed) onNotice('正在開副本…');
       try {
-        await post('/api/tries/idea', { id, text: heldQuote ? `${text}\n\n說的是這一段：\n${heldQuote.text}` : text,
+        await post('/api/tries/idea', { id, text: heldQuote ? `${text}\n\n說的是這一段：\n${heldQuote.text}` : text, ...(withTalk ? { withTalk: true } : {}),
           ...(used.length ? { images: used.map(({ type, data }) => ({ type, data })) } : {}) });
         heldPics.forEach((pic) => URL.revokeObjectURL(pic.url));
+        if (whileBusy) onDid('more');
         ideas = { ...ideas, n: ideas.n - 1 };
         if (ideas.n === 0 && !ideas.failed) onNotice('');
       } catch (err) {
@@ -538,6 +718,9 @@
         const free = !input.value && !quote && pics.length === 0;
         onNotice(free ? err.message : `${err.message}（沒開成的那句，輸入列空著時按 ↑ 叫回）`);
         if (free) { input.value = typed; pics = heldPics; drawPics(); setQuote(heldQuote); fit(); drawLine(); }
+        // Enter sent it there and no copy could be made (not a git project, a copy already): it waits its turn here instead.
+        // Only when the server said no: a lost answer may mean the copy began all the same, and it must not be done twice.
+        if (free && withTalk && !err.offline) { onNotice(`${err.message}：改成在這格排隊`); send({ here: true }); }
       }
     }
 
@@ -573,11 +756,13 @@
       if (quote) { setQuote(null); return; }
       if (carrying) { setCarry(null); return; }
       // An answer in progress, or a `!` command of the person's that is still running.
-      if (summary && (summary.mode === 'chat' || summary.shell)) post('/api/stop', { id }).catch((err) => onNotice(err.message));
+      // Also a 繼續 Flaude is about to say by itself (lib/onward.js): Esc keeps it from going.
+      if (summary && (summary.mode === 'chat' || summary.shell || q('.qwait .msg.user.auto'))) post('/api/stop', { id }).catch((err) => onNotice(err.message));
     }
 
     function onClick(event) {
       if (work.onClick(event)) return;
+      if (jobs.onClick(event)) return;
       if (answers.onClick(event)) return;
       if (hands.onClick(event)) return;
       const reportButton = event.target.closest('.offer.rep.live');
@@ -585,6 +770,14 @@
       if (event.target.closest('.outs')) { doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', altKey: true, bubbles: true, cancelable: true })); return; }
       if (event.target.closest('.offer.live.new')) { offers.fresh(id); return; }
       if (event.target.closest('.offer.live')) { offers.carry(id); return; }
+      const waiting = event.target.closest('.qmv .qgo, .qmv .qx');
+      if (waiting) { moveWaiting(waiting); return; }
+      // The 交辦卡: 收下 takes the work beside; anywhere else on it goes to that tile.
+      const handTake = event.target.closest('.hd-take');
+      if (handTake) { post('/api/job', { id: handTake.dataset.to, act: 'take' }).catch((err) => onNotice(err.message)); return; }
+      const handed = event.target.closest('.hd[data-to]');
+      if (handed && !handed.classList.contains('s-taken') && !handed.classList.contains('s-ended')) { post('/api/open', { id: handed.dataset.to }).catch((err) => onNotice(err.message)); return; }
+      if (event.target.closest('.dogo')) { doAll(); return; }
       if (event.target.closest('.ub')) { post('/api/read', { id }).catch((err) => onNotice(err.message)); input.focus(); }
       if (event.target.closest('.qd')) { setQuote(null); input.focus(); }
       if (event.target.closest('.cd')) { setCarry(null); input.focus(); }
@@ -604,6 +797,7 @@
       if (!rect.hidden) refit();
       // A column slid off the screen keeps its place in the row; it is only out of sight and out of reach.
       el.classList.toggle('off', Boolean(rect.off));
+      el.classList.toggle('part', Boolean(rect.part));
       // Back in the page, every rise, tick and landing in it would play again (public/still.js): it stands as it was left.
       if (back) root.FlaudeStill.settle(el);
     }
@@ -612,6 +806,7 @@
     const work = root.FlaudeTileWork.create(doc, { box: q('.box .col'), input, id, get, post, onNotice, fit, plain: () => pics.length === 0 && !quote,
       summary: () => summary, items: () => order.map((key) => items[key]), redraw: (ask) => drawItem(ask.id) });
     const picks = root.FlaudePicks.create({ el, bar: q('.trybar'), out: q('.outbar'), input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
+    const jobs = root.FlaudeJobBar.create({ bar: q('.jobbar'), id, post, onNotice, summary: () => summary });
     const acts = root.FlaudeActCard.create({ el, input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
     input.addEventListener('input', () => { fit(); drawLine(); setPics(pics.filter((pic) => input.value.includes(mark(pic.n)))); work.onInput(); recall.onInput(); draftPics = null; });
     input.addEventListener('paste', onPaste);
@@ -647,7 +842,7 @@
       // Pictures of a draft set aside while an earlier sentence is looked at (↑) are still waiting.
       draft: () => ({ id, text: input.value, quote, pics: pics.length + (draftPics ? draftPics.length : 0) }),
       setDraft: (draft) => { input.value = draft.text; setQuote(draft.quote, true); fit(); drawLine(); },
-      remove: () => { setPics([]); work.remove(); cancelAnimationFrame(frame); clearInterval(timer); el.remove(); },
+      remove: () => { setPics([]); work.remove(); jobs.remove(); cancelAnimationFrame(frame); clearInterval(timer); el.remove(); },
     };
   }
 

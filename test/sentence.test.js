@@ -118,6 +118,26 @@ test('after a cut-off, what never reached claude is offered again, and a round t
   assert.equal(next.conv.lost(), null);
 });
 
+test('a sentence its claude ended on before answering is marked cut and may be said again; an answered one is not', () => {
+  const t = setup();
+  const id = t.conv.submit({ text: '資安健檢：做' });
+  const proc = t.claude.procs[0];
+  t.claude.hear(proc);
+  proc.opts.onExit(1, 'claude.exe 找不到');
+  assert.equal(t.mode(), 'idle');
+  assert.equal(t.conv.lost(), null, 'nothing says it was lost');
+  assert.equal(t.conv.cutStalled(), true);
+  assert.deepEqual(t.conv.lost(), { id, text: '資安健檢：做', cut: true });
+  assert.equal(t.conv.resend(id), true);
+
+  const fine = setup();
+  fine.conv.submit({ text: '嗨' });
+  fine.claude.hear(fine.claude.procs[0]);
+  fine.claude.answer(fine.claude.procs[0], '好');
+  assert.equal(fine.conv.cutStalled(), false);
+  assert.equal(fine.conv.lost(), null);
+});
+
 test('a round claude begins by itself counts as work, and what it says is kept', () => {
   const t = setup();
   t.conv.submit({ text: '嗨' });

@@ -163,12 +163,12 @@ test('a session in a terminal whose turn ends is unread, with nothing of Flaude\
   t.ws.tick();
   const row = (await t.ws.list()).rows.find((r) => r.id === UUID);
   assert.ok(row.unreadAt > 0);
-  assert.deepEqual(t.of('inbox').pop(), { unread: 1, busy: 0 });
+  assert.deepEqual(t.of('inbox').pop(), { unread: 1, busy: 0, waiting: 0 });
   assert.equal(t.ws.markRead(UUID), true);
   assert.equal((await t.ws.list()).rows.find((r) => r.id === UUID).unreadAt, 0);
   t.state.running = [live({ status: 'busy' })];
   t.ws.tick();
-  assert.deepEqual(t.of('inbox').pop(), { unread: 0, busy: 1 });
+  assert.deepEqual(t.of('inbox').pop(), { unread: 0, busy: 1, waiting: 0 });
   t.state.running = [live()];
   t.ws.tick();
   t.state.running = [live({ status: 'busy' })];
@@ -259,7 +259,7 @@ test('a conversation in the background stays there when its process is put to re
   assert.equal(trayOf((await again.ws.list()).rows.find((r) => r.id === other.conv)), 'closed');
 });
 
-test('the list in trays: unread, at work, read (open or alive), closed; each with its count', () => {
+test('the list in trays: unread, at work, open in a terminal, read, closed; each with its count', () => {
   const rows = [
     { id: 'old', kind: 'session', live: false, at: 9 },
     { id: 'closed', kind: 'conv', open: false, mode: 'idle', unreadAt: 0, at: 5 },
@@ -277,17 +277,17 @@ test('the list in trays: unread, at work, read (open or alive), closed; each wit
   assert.deepEqual([trayOf(bg), tagOf(bg, 0), tagOf({ ...bg, open: true, space: 3 }, 0), tagOf(rows[2], 0), tagOf(rows[5], 0)], ['read', '背景', '工作區 3', '終端機', '在跑']);
   assert.deepEqual([nextUnread(rows, 'unread'), nextUnread(rows, 'termunread'), nextUnread([bg], 'bg')], ['termunread', 'unread', '']);
   assert.deepEqual(sortRows(rows).map((r) => r.id), ['termunread', 'unread', 'busy', 'termbusy', 'term', 'open', 'closed', 'old']);
-  assert.deepEqual(rows.map(trayOf), ['closed', 'closed', 'read', 'read', 'busy', 'busy', 'unread', 'unread']);
-  assert.deepEqual(trays(rows).map((t) => [t.name, t.title, t.rows.length]), [['unread', '沒讀的', 2], ['busy', '在跑', 2], ['read', '讀過的', 2], ['closed', '已關閉', 2]]);
+  assert.deepEqual(rows.map(trayOf), ['closed', 'closed', 'terminal', 'read', 'busy', 'busy', 'unread', 'terminal']);
+  assert.deepEqual(trays(rows).map((t) => [t.name, t.title, t.rows.length]), [['terminal', '終端機開著的', 2], ['unread', '沒讀的', 1], ['busy', '在跑', 2], ['read', '讀過的', 1], ['closed', '已關閉', 2]]);
   assert.deepEqual(sortRows(rows, 'busy').slice(0, 2).map((r) => r.id), ['busy', 'termbusy'], 'those at work can be set first');
-  assert.deepEqual(inboxOf(rows), { unread: 2, busy: 2 });
+  assert.deepEqual(inboxOf(rows), { unread: 2, busy: 2, waiting: 0 });
 });
 
 test('the list: one where Claude waits for an answer says so, not that it is running', () => {
   const waiting = { id: 'ask', kind: 'conv', open: true, space: 1, mode: 'chat', asking: 1, unreadAt: 0, at: 3 };
   assert.equal(tagOf(waiting, 0), '等你回答');
   assert.equal(tagOf({ ...waiting, asking: 0 }, 0), '在跑', 'nothing asked: it is only at work');
-  assert.equal(trayOf(waiting), 'busy', 'it stays in the tray of those at work');
+  assert.equal(trayOf(waiting), 'wait', 'it stands first, with all that waits for him');
 });
 
 test('a round a restart cut off, that the claude it was said to finished by itself: its answer is read from Claude\'s record', async () => {

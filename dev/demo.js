@@ -6,6 +6,9 @@
  *   node dev/demo.js 4498 300   → same, with a 300-message conversation to check it stays quick
  *   node dev/demo.js 4498 0 missing|login|empty|solo → first-run sentences, a new Flaude, a machine with no other model
  *   node dev/demo.js 4498 0 hand → one work tile whose answer holds 交給 cards: a project known here, one not
+ *   node dev/demo.js 4498 0 times → one tile over two days: when things were said, and how long the long ones took
+ *   node dev/demo.js 4498 0 accounts → two accounts, the first one spent (public/accounts.js)
+ *   node dev/demo.js 4498 0 waits → what waits for the person, of each kind, for 等你 in the list (press 現在巡一次)
  *   node dev/demo.js 4498 0 output → one tile of what tools print: colours, JSON whole and cut off, failures
  */
 const crypto = require('crypto');
@@ -67,6 +70,8 @@ const STREAMED = `**可以，而且值得做：部署腳本在換版前先確認
 | 換版前檢查 port | 約 0.2 秒 | 擋得住 |
 | 每天掃一次孤兒 | 0 | 事後才發現 |
 
+舊的 PM2 設定檔也有同樣的洞，那是 billing 專案的，我還沒去動它，等你說好再一起改。另外 cron 那支是 **shop** 的，等你說好再**一起**改。
+
 我會選第一個，改動只在部署腳本裡，大概十行。要我直接改嗎？`;
 
 const SIDE = {
@@ -120,6 +125,26 @@ function seedItems() {
   return all.map((item, i) => ({ ...item, id: `d${i}` }));
 }
 
+/** A talk begun yesterday: a time beside each sentence, the end of the rounds longer than a minute, a date where the day turns. */
+function timedItems() {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const on = (minutes, item) => ({ era: 0, ...item, id: `i${(today + minutes * 60000).toString(36)}-${Math.abs(minutes)}` });
+  const ended = (minutes, took) => ({ ended: { at: today + minutes * 60000, took: took * 60000 } });
+  return [
+    on(-92, user('網站又掛了，幫我看一下部署為什麼一直失敗')),
+    on(-91, tool('Bash', 'pm2 list', 'web  errored  restarts: 47')),
+    on(-90, tool('Read', 'server.js', 'const server = app.listen(port);')),
+    { ...on(-80, say('**找到了：是 port 被舊的程序佔住，不是程式壞掉。**舊的那個程序我還沒動。')), ...ended(-79, 12.5) },
+    on(-20, user('停掉它')),
+    on(-19.9, say('**停掉了，新版已經接手。**')),
+    on(1, user('順便把部署腳本改成換版前先確認舊版真的關了，改完跑一次測試，也看一下 billing 那邊有沒有同樣的洞')),
+    on(2, tool('Bash', 'npm test', '12 passed')),
+    { ...on(80, { kind: 'line', text: '已停下' }), ...ended(81, 80) },
+    { ...on(82, user('從手機說的一句')), phone: true },
+    on(82.1, say('**收到。**')),
+  ];
+}
+
 /** What tools print, each way it can be drawn (public/toolout.js). */
 function outputItems() {
   const ESC = '\x1b';
@@ -138,15 +163,42 @@ function outputItems() {
   ], 'o');
 }
 
+// A page at a time: the answer says what comes next and stops, and Flaude says 繼續 by itself (lib/onward.js).
+const PAGE = '第 7 頁好了，更新日誌也寫上。\n\n下一頁是第 8 頁 `school/zhuyin-chart`。\n\n要我順便關掉那 7 個殘留的 `workerd.exe` 嗎？';
+const PAGE_DONE = '第 8 頁也好了。全部做完。';
+
+// 交辦 (lib/job.js): an offer to do it, then a piece of work handed over that goes on by itself to 做完.
+const OFFER = '我可以把 116 年的演練頁和入口頁一起做完：四個 part 的題目頁、入口頁、測試。\n\n要我做嗎？';
+const JOB = [
+  '目的：116 年的演練頁和入口頁都能用\n\n做完是：\n1. 四個 part 都有題目頁\n2. 入口頁點得進去\n3. 測試全綠\n\n不做：無\n\n先做 part 1 和 part 2。',
+  'part 1、2 好了。\n\n我自己決定：沿用現有的題庫格式，不另開新表（入口頁已經在讀它）\n\n接著做 part 3、4 和入口頁。',
+  '全部好了。\n\n做完：\n1. ✓ 四個 part 都有題目頁（截圖 4 張）\n2. ✓ 入口頁點得進去（截圖）\n3. ✓ 測試 212 / 212',
+];
+
+/** One round of the work: a tool run, then what it says, as a whole message. */
+function jobRound(onRow, id, n, reply) {
+  onRow({ type: 'system', subtype: 'init', session_id: 'demo' });
+  setTimeout(() => {
+    onRow({ type: 'assistant', message: { id, content: [{ type: 'tool_use', id: `tu_${id}`, name: 'Bash', input: { command: 'npm test' } }, { type: 'text', text: reply }], usage: { input_tokens: 96000 + n * 4000 } } });
+    onRow({ type: 'result', is_error: false, result: reply });
+  }, 1500);
+}
+
 /** A claude that answers every message with the same text, a few characters at a time. */
 function fakeClaude({ onRow }) {
   let n = 0;
+  let step = -1;
   const send = (text) => {
     n += 1;
     const id = `demo_${n}`;
+    if (String(text).includes('（Flaude 交辦')) step = 0;
+    else if (step >= 0 && step < JOB.length - 1 && /^(繼續做|你自己選)/.test(String(text))) step += 1;
+    else step = -1;
+    if (step >= 0) { jobRound(onRow, id, n, JOB[step]); return; }
     const slow = String(text).includes('公式');
     const packing = String(text).includes('請寫一段交接');
-    const reply = slow ? MATH : packing ? HANDOFF : String(text).startsWith('（從聊天') ? WORK_REPLY : STREAMED;
+    const paged = String(text).includes('要我做嗎') ? OFFER : String(text).includes('每一頁') ? PAGE : String(text).startsWith('繼續') ? PAGE_DONE : '';
+    const reply = paged || (slow ? MATH : packing ? HANDOFF : String(text).startsWith('（從聊天') ? WORK_REPLY : STREAMED);
     const wait = slow ? 3000 : packing ? 2500 : 400;
     const chunks = reply.match(/[\s\S]{1,6}/g);
     onRow({ type: 'system', subtype: 'init', session_id: 'demo' });
@@ -253,47 +305,64 @@ npm run sample -- --take 20
 
 const HOUR = 3600000;
 // Projects for the picker: real folders (a work tile needs one), under the demo's own data.
-const project = (name) => { const dir = path.join(dataDir, 'code', name); fs.mkdirSync(dir, { recursive: true }); return dir; };
+// Each a git repository, as the 專案健檢 page lists only those (lib/checks.js).
+const project = (name) => { const dir = path.join(dataDir, 'code', name); fs.mkdirSync(path.join(dir, '.git'), { recursive: true }); return dir; };
 const PROJECTS = [['webshop', 0.4, 31], ['old/notes', 300, 2], ['reports', 5, 12], ['members', 26, 86], ['notes', 72, 4], ['landing-page', 200, 9]]
   .map(([name, hours, count]) => ({ cwd: project(name), name: path.basename(name), at: Date.now() - hours * HOUR, count }));
 const quiet = ['missing', 'login', 'empty'].includes(flavour);
 const home = os.homedir();
 const withIds = (items, tag) => items.map((item, i) => ({ era: 0, ...item, id: `${tag}${i}` }));
 /** One conversation as the demo starts with it: its saved state, and how the workspace remembers it. */
-function seedConv(id, { name, slot, chat, items, turns, baggage, era = 0, at = Date.now(), unreadAt = 0, cwd = home }) {
+function seedConv(id, { name, slot, chat, items, turns, baggage, era = 0, at = Date.now(), unreadAt = 0, cwd = home, job = null, receipt = null }) {
   // A chat has been talked in, so its conclusion can be taken to a project.
-  const state = { cwd, chat, sessionId: chat ? crypto.randomUUID() : null, started: chat, turns, baggage, lastMsgId: '', era, blockedUntilTurn: 0, baton: '', items };
+  const state = { cwd, chat, sessionId: chat ? crypto.randomUUID() : null, started: chat, turns, baggage, lastMsgId: '', era, blockedUntilTurn: 0, baton: '', job, receipt, items };
   fs.mkdirSync(path.join(dataDir, 'convs'), { recursive: true });
   fs.writeFileSync(path.join(dataDir, 'convs', `${id}.json`), JSON.stringify(state));
   const last = items.map((item) => item.kind).lastIndexOf('user');
   const answer = items.slice(last + 1).find((item) => item.kind === 'text');
   return [id, { name, title: '', slot, at, unreadAt, sessionIds: [], summary: { cwd, chat, turns, baggage, level: baggage >= 200000 ? 'yellow' : 'ok',
     relay: '', era, relayAt: 250000, sessionId: '', empty: false, said: last === -1 ? '' : items[last].text,
-    reply: answer ? answer.text.split('\n')[0].replace(/\*\*|`/g, '') : '', waiting: false } }];
+    reply: answer ? answer.text.split('\n')[0].replace(/\*\*|`/g, '') : '', waiting: false, job, receipt } }];
 }
 
 if (!quiet) {
   const convs = Object.fromEntries([
     seedConv('c-web', { name: '部署一直失敗', slot: 0, chat: false, cwd: project('webshop'), items: seedItems(), turns: 14, baggage: 92000, era: 1 }),
-    seedConv('c-sse', { name: 'SSE 還是 WebSocket', slot: 1, chat: true, turns: 1, baggage: 7400,
+    seedConv('c-sse', { name: 'SSE 還是 WebSocket', slot: 1, at: Date.now() - HOUR, chat: true, turns: 1, baggage: 7400,
       items: withIds([user('推訊息給瀏覽器，SSE 跟 WebSocket 選哪個'), say(CHAT_REPLY)], 's') }),
     seedConv('c-sql', { name: '這個 SQL 為什麼跑三秒', slot: 2, chat: false, cwd: project('reports'), turns: 12, baggage: 214000,
+      job: { state: 'review', from: 'q0', since: Date.now() - 40 * 60000, acts: 1, auto: 6, workMs: 38 * 60000, roundAt: 0, talked: 0, goal: '月報 SQL 三秒內跑完', criteria: ['月報 1 秒內', '數字跟舊的一樣'], not: '', decisions: ['加複合索引（理由：查詢都先篩日期）'], vetoed: [], done: [{ text: '✓ 月報 0.4 秒', ok: true }, { text: '✓ 數字一樣', ok: true }] },
       items: withIds([user('這個 SQL 為什麼跑三秒'), tool('Bash', 'EXPLAIN ANALYZE SELECT …', 'Seq Scan on orders  (actual time=3104.2)'), say(SQL_REPLY)], 'q') }),
     seedConv('c-readme', { name: '把 README 寫得像人話', slot: 3, chat: true, turns: 6, baggage: 31000, at: Date.now() - 20 * 60000, unreadAt: Date.now() - 3 * 60000,
       items: withIds([user('幫我把 README 寫得像人話'), say('**改好了，開頭三行就講完它是什麼、給誰用、怎麼開始。**原本的安裝步驟移到後面。')], 'r') }),
     seedConv('c-login', { name: '登入改成 email 連結', slot: 4, chat: false, cwd: project('members'), turns: 86, baggage: 188000, at: Date.now() - 5 * HOUR,
+      receipt: { goal: '登入改成 email 連結，不用密碼', ok: 3, n: 3, workMs: 52 * 60000, acts: 2, at: Date.now() - HOUR },
       items: withIds([user('把登入改成用 email 連結，不要密碼'), say('**做完了，舊的密碼登入還留著當備用。**寄信走原本的寄信服務，連結 15 分鐘失效。')], 'l') }),
+  ]);
+  const waits = flavour !== 'waits' ? {} : Object.fromEntries([
+    seedConv('c-plan', { name: '課程頁改版', slot: 5, chat: true, turns: 2, baggage: 9000, at: Date.now() - HOUR,
+      items: withIds([user('課程頁太長了'), say('我打算分三步：先收合目錄，再拆頁，最後改連結。\n\n照這樣做嗎？')], 'p') }),
+    seedConv('c-push', { name: '新文章', slot: 6, chat: true, turns: 2, baggage: 9000, at: Date.now() - HOUR,
+      items: withIds([user('寫一篇新文章'), say('文章寫好了，圖也放了。\n\n要我現在推上線嗎？')], 'h') }),
   ]);
   const typeOnly = Object.fromEntries([seedConv('c-type', { name: '首頁要不要加快取', slot: 0, chat: true, turns: 3, baggage: 21000,
     items: withIds([user('首頁每次都查資料庫，要不要加快取？加在哪一層'), say(TYPE_REPLY)], 't') })]);
   const outputOnly = Object.fromEntries([seedConv('c-output', { name: '工具印出來的東西', slot: 0, chat: false, cwd: project('webshop'), turns: 1, baggage: 21000, items: outputItems() })]);
+  const timesOnly = Object.fromEntries([seedConv('c-times', { name: '部署一直失敗', slot: 0, chat: false, cwd: project('webshop'), turns: 4, baggage: 21000, items: timedItems() })]);
   const handOnly = Object.fromEntries([seedConv('c-hand', { name: '圖片怎麼不見了', slot: 2, chat: false, cwd: project('webshop'), turns: 1, baggage: 21000,
     items: [{ ...user('文章裡的圖怎麼不見了'), id: 'i1-1', era: 0 }, { ...say(HAND_REPLY), id: 'i1-2', era: 0 }] })]);
   fs.writeFileSync(path.join(dataDir, 'workspace.json'), JSON.stringify(flavour === 'type'
     ? { tiles: ['c-type'], focus: 'c-type', full: false, workDir: home, convs: typeOnly }
     : flavour === 'hand' ? { tiles: ['c-hand'], focus: 'c-hand', full: false, workDir: home, convs: handOnly }
+    : flavour === 'times' ? { tiles: ['c-times'], focus: 'c-times', full: false, workDir: home, convs: timesOnly }
     : flavour === 'output' ? { tiles: ['c-output'], focus: 'c-output', full: false, workDir: home, convs: outputOnly }
-    : { tiles: ['c-web', 'c-sse', 'c-sql'], focus: 'c-web', full: false, workDir: home, convs }));
+    : { tiles: ['c-web', 'c-sse', 'c-sql'].concat(Object.keys(waits)), focus: 'c-web', full: false, workDir: home, convs: { ...convs, ...waits } }));
+}
+
+if (flavour === 'accounts') {
+  fs.writeFileSync(path.join(dataDir, 'accounts.json'), JSON.stringify({ auto: true, prefer: 'main', list: [
+    { id: 'main', loggedIn: true, email: 'first@example.com', plan: 'max', spentUntil: Date.now() + 118 * HOUR },
+    { id: 'a-00000002', loggedIn: true, email: 'second@example.com', plan: 'pro' }] }));
 }
 
 const names = flavour === 'solo' ? [] : ['codex', 'agy'];
@@ -301,6 +370,9 @@ const app = create({
   dataDir,
   relayAt: 250000,
   spawnClaude: fakeClaude,
+  // 巡航's small model: what offers to look at more is over, anything else asks first.
+  cruiseAsk: async (prompt) => { await new Promise((resolve) => setTimeout(resolve, 900));
+    return JSON.stringify(/順便/.test(prompt) ? { verdict: 'done', result: '加了索引，月報從 3.1 秒變 0.04 秒', ask: '要不要順便檢查另外兩個報表？' } : /SSE/.test(prompt) ? { verdict: 'done', result: '用 SSE 就好，不需要 WebSocket', ask: '' } : { verdict: 'waiting', result: '', ask: '要先動手嗎？' }); },
   checkClaude: async () => (flavour === 'missing' || flavour === 'login' ? flavour : 'ok'),
   detectModels: async () => ({ names, ask: sideAnswer }),
   sessions: { list: async () => SESSIONS, load: async () => null },

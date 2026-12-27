@@ -129,7 +129,7 @@ test('keys: Alt+L changes the layout as Super+L does in Omarchy, Alt+D the colum
   assert.deepEqual(actionOf(key('ArrowLeft', { altKey: true, shiftKey: true })), { name: 'swap', dir: 'left' });
   assert.ok(KEYS.some((row) => row.keys === 'Alt+L'));
   assert.ok(KEYS.some((row) => row.keys === 'Alt+D'));
-  assert.ok(HINTS.some(([keys]) => keys === 'Alt+L'));
+  assert.ok(KEYS.some(({ keys }) => keys.includes('Alt+L')));
 });
 
 function setup(dataDir = tempDir('flaude-scroll-')) {

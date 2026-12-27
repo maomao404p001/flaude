@@ -1,0 +1,23 @@
+# terminal: a Flaude theme. The format is docs/themes.md; the first block is Omarchy's own names.
+# Windows Terminal's black and its colours, with Claude Code's orange: coming over from a terminal looks like staying in one.
+mode = "dark"
+
+background = "#0c0c0c"
+foreground = "#cccccc"
+accent = "#d77757"
+red = "#e74856"
+yellow = "#f9f1a5"
+green = "#16c60c"
+
+# Flaude's own, each optional: worked out from the colours above when left out.
+desk = "#000000"
+soft = "#1a1a1a"
+line = "#303030"
+faint = "#4a4a4a"
+mid = "#b0b0b0"
+dim = "#808080"
+ask = "#b1b9f9"
+tile_saturation = 45
+tile_lightness = 62
+
+wallpaper = "scanlines"

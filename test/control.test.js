@@ -215,6 +215,7 @@ test('a tile shows what claude asks and sends back the answer; the conversation 
   assert.deepEqual(t.ws.answer('c-1', 'r1', { choice: 'bogus' }), { error: '這個回答不對' });
   assert.deepEqual(t.ws.answer('c-1', 'nope', { choice: 'allow' }), { error: '這個問題已經不在了' });
   assert.deepEqual(t.ws.answer('c-1', 'r1', { choice: 'allow' }), { ok: true });
+  assert.ok(t.ws.snapshot().convs['c-1'].movedAt > waiting.unreadAt, 'answering moves it, as saying something does');
   assert.deepEqual(proc.responses, [{ requestId: 'r1', response: { behavior: 'allow', updatedInput: WRITE_ASK.request.input } }]);
   const answered = t.items().find((item) => item.kind === 'ask');
   assert.deepEqual([answered.state, answered.said], ['allowed', '允許']);
@@ -383,12 +384,18 @@ test('what claude says about itself reaches the tile: its model, its commands, a
   assert.match(t.items().filter((item) => item.kind === 'line').pop().text, /已壓縮 · 行李 5 萬 → 1 萬/);
   assert.equal(t.ws.snapshot().convs['c-1'].baggage, 13765);
   // The limits of the subscription are the same for every tile.
+  t.row(proc, { ...INIT, session_id: '22222222-2222-3333-4444-555555555555', model: 'claude-opus-5-5' });
   t.row(proc, { type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWindows: { seven_day: { utilization: 0.36, resetsAt: 1797332400 } } } });
   assert.deepEqual(t.of('limits').pop(), { status: 'allowed', windows: [{ name: 'seven_day', used: 36, resetsAt: 1797332400000, out: false }] });
   assert.deepEqual(t.ws.snapshot().limits, t.of('limits').pop());
   // A turn refused for the limit: this tile says until when, in this machine's own time.
   t.row(proc, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', unifiedWindows: { five_hour: { utilization: 1, resetsAt: new Date(2026, 11, 15, 19, 40).getTime() / 1000 } } } });
   assert.match(t.items().filter((item) => item.kind === 'line').pop().text, /額度用完了：5 小時的要到 (12\/15 )?19:40 才恢復/);
+  // On Fable, whose share is its own: the tile is told, the subscription's figures stay as they were.
+  const before = t.ws.snapshot().limits;
+  t.row(proc, { ...INIT, session_id: '22222222-2222-3333-4444-555555555555' });
+  t.row(proc, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', unifiedWindows: { seven_day: { utilization: 1, resetsAt: 1797332400 } } } });
+  assert.deepEqual(t.ws.snapshot().limits, before);
   // The commands are remembered: after a restart the / menu is there before any claude has been started.
   t.ws.shutdown();
   assert.deepEqual(t.make().commands('c-1'), [{ name: 'compact', description: 'Free up context', hint: '' }]);

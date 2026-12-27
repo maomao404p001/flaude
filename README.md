@@ -26,21 +26,37 @@ Then open <http://127.0.0.1:4497>. No API key: it drives the Claude Code that is
 Recorded from the demo that ships in this repository (`npm run demo`): canned conversations, no Claude involved.
 The same demo runs live on [the website](https://jeffrey0117.github.io/flaude/en/).
 
-## Six reasons
+## Eight reasons
 
-1. **Several at once.** One tile, one conversation. While this one runs, you move to the next and ask
-   something else. An answer that lands while you are elsewhere stays marked unread until you mark it or reply; the bar counts them (`2 封新回覆 · 1 個在跑`).
-2. **Chat costs a tenth.** A chat tile carries none of your rules, skills or MCP tools: about 7k tokens for
+The first time you open it, a "Welcome to Flaude" sheet says what it does for you; the **?** at the top right opens it again.
+
+1. **Enter is the only key you need.** Keep talking while it answers. A sentence about the work in hand
+   ("that one", "also", "change it to", a file it is editing) waits above the input line and goes when its turn comes,
+   so the thread always reads question, answer. One about something else goes to a copy of the project, with what
+   was said so far, and runs at the same time. Sorted the wrong way? One press moves it.
+2. **It does not stop to wait for "go on".** Claude often ends a turn with "now on to X" and stops there. When an
+   answer ends like that, Flaude says 繼續 for you after three seconds; the countdown sits above the input line, and
+   × or Esc stops it. After ten in a row it waits for you. When it asks "shall I?", the answer has a 好，照做 button;
+   several questions at once, and 都做 answers them all in one sentence. (It reads Chinese endings for now.)
+   In a work tile that button says 好，交給它做完 and hands the work over whole (交辦): it goes on in a new tile beside, with the whole talk, and this one stays for
+   you to talk in. Claude writes what it is for and
+   what done means, works to the end by itself, picks where either way can be undone and writes it down for you to
+   veto, and stops only before what cannot be undone. It ends with each point checked and shown; you press 收下.
+   A bar above the line says what you spent and what it did: `你出手 2 次 · 它做了 1 小時 52 分`. A talk carried to a
+   project with Alt+G is handed over the same way.
+3. **Several at once.** One tile, one conversation. While this one runs, you move to the next and ask
+   something else. An answer that lands while you are elsewhere stays marked unread until you mark it or reply; the bar says how many wait for you (`等你 3`), or, with none, how many answers are new (`2 封新回覆`).
+4. **Chat costs a tenth.** A chat tile carries none of your rules, skills or MCP tools: about 7k tokens for
    the first message, versus 80k and up in a rule-heavy terminal session. Measured on the author's setup;
    yours will differ.
-3. **One key from talk to work.** After a dozen turns of talk, Alt+G carries about four hundred characters of
+5. **One key from talk to work.** After a dozen turns of talk, Alt+G carries about four hundred characters of
    conclusion into your project. Not the whole conversation.
-4. **Long conversations renew themselves.** When a conversation gets heavy, Flaude has Claude write a baton
+6. **Long conversations renew themselves.** When a conversation gets heavy, Flaude has Claude write a baton
    and carries on in a fresh one. Nothing breaks on screen; you see the number at the top drop.
-5. **ChatGPT and Gemini, when you want a second view.** If you have the `codex` or `agy` CLI installed, Alt+I
+7. **ChatGPT and Gemini, when you want a second view.** If you have the `codex` or `agy` CLI installed, Alt+I
    asks them what they think of what you are about to say, or of Claude's last answer; Alt+C carries what
    they said to Claude. Enter asks Claude only. Each on its own login, the other two read-only.
-6. **Good enough to leave open all day.** Replies set like an article, pasted images, rendered math,
+8. **Good enough to leave open all day.** Replies set like an article, pasted images, rendered math,
    12 palettes in light and dark, and the keyboard for everything.
 
 | | |
@@ -92,7 +108,7 @@ Alt is the main key (a web page never receives Super). `?` shows this sheet in t
 | Alt+H | time: how long you were there today, how long the AIs worked, turns and commits; D opens every day's record |
 | Alt+R | update: when the bar says a new version is ready, switch to it now (what you typed stays) |
 | Alt+Z | report a problem: say in one line what is off; your Claude writes it up, you read and edit it, then send it yourself on GitHub |
-| Alt+U (or Ctrl+K) | the list: every conversation in trays (unread, at work, read, closed). Type and Enter answers the chosen one without opening it; Enter alone opens it; Tab jumps to the next unread; Alt+N starts one in the background; Alt+B forks; Alt+A marks read |
+| Alt+U (or Ctrl+K) | the list: every conversation in trays (unread, at work, read, closed). First stands 等你: everything that waits for you, each with one press on its row (好, 收下 or 打開); then 交辦在跑, work handed over that runs by itself, called by what it is for; taken, its tile closes and it waits under 今天收下的 for the rest of the day. Sessions open in a terminal have a page of their own (Alt+T goes round the pages): Enter takes one over, Ctrl+K T all the quiet ones at once. The Flaude page is grouped by project (Ctrl+K G for the old trays); Ctrl+K C puts away what of the chosen row's project is done with (not what runs, asks, or holds work). The 專案健檢 page lists the projects worked on this month with four checks each — 1 資安 (security), 2 體驗快 (faster for the people using it, measured before and after), 3 結構 (refactoring with no change of behaviour), 4 升級 (dependencies one at a time, tests after each): type 全幹 and Enter for every check on every project (1 security, 2 speed, 3 structure, 4 upgrade, 5 README, 6 its page on the introduction site, 7 packaging, 8 marketing drafts, 9 tests that catch real breakage, 0 修理: what goes wrong for real there, from X1's errors and the tests, fixed with a test each; 全幹 and 全收 are buttons there too, and 巡邏 (on unless turned off) orders 修理 on every project listed once a day by itself; w 寫文章 turns what is worth telling in a project's recent commits into interactive articles on the technical blog (EverNote), which 全收 pushes online (the 文章牆 button shows every one as a card), g 使用說明 makes each project a guide for people rather than for developers or AI (docs/guide/, a page with real screenshots), and its button puts one on every project ahead of the queue; 狂燒 starts every check from then on with ultracode and the most effort, deeper and fewer on the same share; every report ends with a card in plain words — what changed, what anyone notices, what is yours to do by hand — that the 全收 screen shows as the project goes up, what is yours to do kept in red until you mark it done), or the numbers for some; each check is a bar that fills step by step, the page's total above, six at a time. The search finds every project, however long ago; Alt+P pins one to the list. They start on Fable (Opus once its share is spent), spread the finding over agents and codex/agy while one writes, and queue as work handed over, two at a time and one per project, none while the 5-hour window is past 90%; each, done, is looked over by a reviewer: another claude that saw none of the work reads its commits, runs the tests and changes nothing; passed, it waits on that page to be taken, committed, not pushed; not passed, what was found goes back to the check to fix and is looked over again (twice not passed, its bar turns red and it waits for you). Type 全收 and Enter (it stays on from then: each project goes up by itself as soon as its checks are done and passed, played out on a screen of its own where every commit sent comes up as a line and each project links to its changes on GitHub; Esc puts the screen away, M mutes it): every report done is taken and the projects are pushed, three at once, each with its own bar (a project with a check still at work, or not yet passed by the reviewer, is left for later). A check on Flaude itself works in a copy of it (a git worktree under the data folder, on a branch of its own) catches up with the branch Flaude runs from there, tests again, and comes home as a fast-forward only (never over uncommitted work), and may not edit the folder Flaude runs from, so the Flaude running never reads a file changed halfway; Flaude itself is never pushed by 全收. Type and Enter answers the chosen one without opening it; Enter alone opens it; Tab jumps to the next that waits for you or is unread; Alt+N starts one in the background; Alt+B forks; Alt+A marks read |
 | Alt+← ↑ ↓ → | move to the tile in that direction |
 | Alt+Shift+← ↑ ↓ → | swap with the tile in that direction |
 | Alt+- / Alt+= | this tile narrower / wider (in the row layout, its column) |

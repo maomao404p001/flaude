@@ -48,6 +48,18 @@ test('fold: nothing folds while the last turn is at work; earlier turns do', () 
   assert.equal(plan[0].first, first[2].id);
 });
 
+test('fold: on the phone even one step folds, and the turn at work too, all but the step it is at', () => {
+  const phone = { min: 1, going: true };
+  const items = turn();
+  const steps = (list, busy) => foldPlan(list, busy, phone).map((fold) => fold.steps);
+  assert.deepEqual(steps(items, false), [8]);
+  assert.deepEqual(steps(items, true), [8], 'it has gone on to words: the steps before them are done');
+  assert.deepEqual(steps(items.slice(0, 6), true), [3], 'the fourth is the one it is at');
+  assert.deepEqual(steps(items.slice(0, 3), true), []);
+  assert.deepEqual(steps(items.slice(0, 3), false), [1]);
+  assert.deepEqual(steps([], true), []);
+});
+
 test('fold: a lone tool line, the person\'s own command and an Html picture stand as they are', () => {
   const items = [it('user'), tool('Read'), it('text'), tool('Bash', { own: true }), tool('Bash', { own: true }),
     it('user'), tool('Read'), tool('Html', { html: { id: 'h' } }), tool('Read')];

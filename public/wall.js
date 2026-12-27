@@ -212,6 +212,14 @@
       }
     },
 
+    /** An old terminal's glass: black, faint lines across, a cursor at the top left. */
+    scanlines(ctx, c, dark, w, h) {
+      sky(ctx, w, h, c.desk, c.desk);
+      ctx.fillStyle = veil(c.fg, dark ? 0.035 : 0.06);
+      for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+      ctx.fillStyle = veil(c.green, 0.5);
+      ctx.fillRect(28, 26, 10, 18);
+    },
     /** Almost nothing: a field of dots, one line, one small sun on it. */
     grid(ctx, c, dark, w, h, rnd) {
       const [cx, cy, r] = [w * 0.7, h * 0.64, Math.min(w, h)];

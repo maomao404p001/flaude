@@ -113,7 +113,9 @@ test('new project: the route makes the folder only with his typed Enter, only wh
     };
     reply('好，開一個新的。\n\n帶去做事：');
     const going = open.call('/api/handoff', { id: chat, create: 'shop2', typed: true });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    // Answered once the handoff has been asked of Claude, not after a guessed wait: a slow runner asks it late.
+    const asked = proc.sent.length;
+    for (const end = Date.now() + 10000; proc.sent.length === asked && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 5));
     reply('要做什麼：開一個新的網店。已經決定：先放首頁。');
     const made = await going;
     assert.equal(made.status, 200);

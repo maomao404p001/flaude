@@ -60,6 +60,8 @@ const app = create({
   // Where Claude Code keeps its transcripts: the time record is read from them. A copy reads none unless given a folder.
   transcriptsDir: copy.main ? projectsDir() : setting('TRANSCRIPTS_DIR') || undefined,
   // The limits Claude Code last fetched (lib/limits.js): read from its own file by the main copy only, or from FLAUDE_CLAUDE_JSON.
+  // What the person keeps in mind about the subscription (lib/limits.js notesOf), shared with the terminal's status line.
+  notesFile: copy.main ? path.join(os.homedir(), '.claude', 'usage-notes.json') : '',
   claudeJson: setting('CLAUDE_JSON') || (copy.main ? path.join(process.env.CLAUDE_CONFIG_DIR || os.homedir(), '.claude.json') : ''),
   // Optional lookup hooks of the person's own; with none, a chat sentence goes as it was typed.
   chatHooks: lookupHooks({ dataDir, setting: setting('LOOKUP_HOOKS') }),

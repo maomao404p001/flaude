@@ -18,6 +18,7 @@
     { name: 'matte-black', dark: true },
     { name: 'nord', dark: true },
     { name: 'rose-pine', dark: true },
+    { name: 'terminal', dark: true },
     { name: 'catppuccin-latte', dark: false },
     { name: 'everforest-light', dark: false },
     { name: 'flexoki-light', dark: false },

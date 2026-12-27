@@ -30,22 +30,25 @@
     <div id="pick-bar" hidden><button type="button" id="pick-all">全選</button><span id="pick-count"></span><span id="pick-acts"></span></div>
   </section>
   <section id="view-thread" class="view" hidden>
-    <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><h1 id="thread-name"></h1></header>
+    <header class="top"><button type="button" class="to-list" aria-label="回清單">‹</button><div class="head"><h1 id="thread-name"></h1><p id="thread-kind"></p></div></header>
     <div class="scroll" id="thread-scroll">
       <p id="thread-cut" class="none" hidden>只顯示最後一段（這場對話在電腦上沒有開著）。</p>
       <div id="thread" class="thread"></div>
+      <div id="outbox" class="thread"></div>
     </div>
+    <div class="end-spot"><button type="button" id="to-end" hidden>↓ 回到最下面</button></div>
     <div id="ask-bar" hidden></div>
-    <p id="read-only" class="none" hidden>這一場開在終端機裡，手機上只能看。</p>
+    <p id="read-only" class="none" hidden>這一場沒有開著，手機上只能看。</p>
     <div id="composer">
       <div id="quote-chip" hidden><span id="quote-text"></span><button type="button" id="quote-drop" aria-label="不帶這一段">×</button></div>
-      <div id="att-chips" hidden></div>
+      <div id="pics" aria-label="要一起送的圖" hidden></div>
       <div class="line-row">
-        <button type="button" id="attach" class="round" aria-label="傳檔案或圖片">＋</button>
-        <input type="file" id="attach-input" multiple hidden>
+        <button type="button" id="add-pic" class="round" aria-label="加圖片或檔案"></button>
+        <input type="file" id="pic-input" accept="image/*" multiple hidden>
+        <input type="file" id="file-input" multiple hidden>
         <textarea id="say" rows="1" placeholder="說點什麼" aria-label="要說的話"></textarea>
         <button type="button" id="stop" class="round" aria-label="停下來" hidden></button>
-        <button type="button" id="send" class="round" aria-label="送出"></button>
+        <button type="button" id="send" class="round" aria-label="送出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button>
       </div>
     </div>
   </section>
@@ -65,10 +68,10 @@
     <div class="pscroll more">
       <p id="push-note"></p>
       <button type="button" id="push-toggle" class="wide" hidden></button>
-      <p>這支手機配對在你電腦上的 Flaude。它能看你的對話和檔案，也能叫 Claude 在那台電腦上做事。</p>
-      <p>要登出這支手機，或看還有哪些手機配對著：在電腦上按 <kbd>Alt+Shift+M</kbd>。</p>
-      <p>手機上不能做的：跑 ! 指令、存檔、建資料夾、換權限模式、一律允許、改設定。這些在電腦上做。</p>
-      <p>要換顏色：按清單右上角的圓點。選好的配色只記在這支手機上；複製的配色和放上去的桌布存在電腦裡，電腦上也看得到。</p>
+      <details><summary>這支手機能做什麼</summary><p>它配對在你電腦上的 Flaude，能看你的對話和檔案，也能叫 Claude 在那台電腦上做事。</p></details>
+      <details><summary>手機上不能做的</summary><p>跑 ! 指令、存檔、建資料夾、換權限模式、一律允許、改設定。這些在電腦上做。</p></details>
+      <details><summary>登出這支手機</summary><p>在電腦上按 <kbd>Alt+Shift+M</kbd>，也看得到還有哪些手機配對著。</p></details>
+      <details><summary>換顏色</summary><p>按清單右上角的圓點。選好的配色只記在這支手機上；複製的配色和放上去的桌布存在電腦裡，電腦上也看得到。</p></details>
     </div>
   </section>
 </main>
@@ -118,6 +121,9 @@
 <script src="/outjson.js"></script>
 <script src="/toolout.js"></script>
 <script src="/live.js"></script>
+<script src="/stamp.js"></script>
+<script src="/still.js"></script>
+<script src="/fold.js"></script>
 <script src="/view.js"></script>
 <script src="/preview.js"></script>
 <script src="/palette.js"></script>
@@ -125,9 +131,12 @@
 <script src="/inbox.js"></script>
 <script src="/phoneface.js"></script>
 <script src="/phonecard.js"></script>
+<script src="/phonepics.js"></script>
+<script src="/phoneout.js"></script>
 <script src="/phonethread.js"></script>
 <script src="/phonelook.js"></script>
 <script src="/phonepush.js"></script>
+<script src="/phonelive.js"></script>
 <script src="/phone.js"></script>
 </body>
 </html>

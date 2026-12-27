@@ -79,6 +79,19 @@ A line of the day:
 `answered`, `open` (a decision not made), `done`. The board also has `counts` (`{done, total}`), `ms`
 and `time` (time at work, `"3h12"`), `rate` and `check` (`{hours}` when the four-hour check is due).
 
+A piece of work handed over (交辦: the person said "do it to the end") is `job` in `conversation`, null otherwise:
+
+```json
+{ "state": "review", "goal": "Reports can be exported", "criteria": ["an export button"], "not": "",
+  "done": [{ "text": "✓ an export button", "ok": true }], "decisions": [{ "text": "file named by date", "vetoed": false }],
+  "acts": 2, "auto": 5, "worked": "42 分", "since": 1765612345678 }
+```
+
+`state` is `run` (it goes on by itself), `wait` (it stopped on something only you decide; answer it with `say`) or
+`review` (it wrote what it did; `job` with `take` or `end`). `done` is null until it is done. `acts` is how often
+you stepped in, `auto` how often Flaude said "go on" for you, `worked` how long it worked, `since` when it was
+handed over (it tells one piece of work from the next in the same conversation).
+
 ## Doing
 
 All `POST`, with `Content-Type: application/json`.
@@ -90,6 +103,7 @@ All `POST`, with `Content-Type: application/json`.
 | `stop` | `{conv}` | Stop the turn that is running. → `{stopped}` |
 | `read` | `{conv}` | Mark its answer as read. |
 | `answer` | `{conv, ask, choice, text?, answers?}` | Answer what Claude asked (below). |
+| `job` | `{conv, act, index?}` | A piece of work handed over (below): `act` is `take` (收下), `end` (stop it as it is) or `veto` (one of its own decisions, by its place in `decisions`: `index`). |
 | `day/add` | `{text}` | A line on today's board; begin with `?` for a decision, `+` for a project. → `{id}` |
 | `day/hand` | `{line, project?, who?}` | Hand a line out: to Claude in a project or as a chat, or (`who`: a side model's name) as a read-only look-up. → `{conv}` |
 | `day/done` | `{line, done?}` | Finished (or `done: false`, not after all). |
@@ -115,6 +129,7 @@ name and one JSON object. A comment line arrives every 25 seconds to keep the co
 | `answer` | `{conv, text}` | A piece of an answer, as it is written. Append the pieces of one conversation in order. |
 | `turn` | `{conv, name, kind, sentence, answer}` | A turn finished; `answer` is the whole of its answer, `sentence` the `id` that `say` or `start` gave for the sentence it answered. |
 | `waiting` | `{conv, name, kind, ask}` | Claude asks something and waits (`ask` as above). |
+| `job` | `{conv, name, kind, job, words}` | A piece of work handed over began (`job.state` `run`), stopped to wait on you (`wait`), or is done (`review`). Once each time it gets there. `words` is how its last answer ends: the question it waits on, or its 做完 list. |
 | `quiet` | `{}` | The last of Flaude's conversations at work has stopped. |
 | `check` | `{hours, done, total}` | Time at work today passed four hours (then eight, …). Once each. |
 

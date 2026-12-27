@@ -69,3 +69,26 @@ test('limit bar: unknown is two empty lines, old figures say their age, a spent 
   // The sheet also holds the other models that are out, until when.
   assert.match(Bar.sheetHtml(out, { codex: NOW + 30 * 60000 }, NOW), /codex<\/span><span>額度用完，14:30 恢復（還有 30 分）/);
 });
+
+test('limits: what the person keeps in mind comes with them while it lasts, with the days left; none when the file is not there', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { notesOf, createLimitsKeep } = require('../lib/limits');
+  const dir = tempDir('flaude-notes-');
+  const file = path.join(dir, 'usage-notes.json');
+  const now = Date.parse('2026-12-24T12:00:00+08:00');
+  fs.writeFileSync(file, JSON.stringify([{ label: '2倍', note: '歲末 2 倍', until: '2027-01-03T23:59:00+08:00' }, { label: '舊的', until: '2026-12-01' }, { note: 'no label', until: '2027-06-01' }]));
+  assert.deepEqual(notesOf(file, now).map((one) => [one.label, one.daysLeft]), [['2倍', 11]]);
+  assert.deepEqual(notesOf(path.join(dir, 'none.json'), now), []);
+  const keep = createLimitsKeep({ dataDir: dir, notesFile: file, now: () => now });
+  assert.deepEqual(keep.current().notes.map((one) => one.label), ['2倍']);
+  assert.equal(createLimitsKeep({ dataDir: dir, now: () => now }).current(), null);
+});
+
+test('limits bar: a note kept in mind is a badge with its days left, escaped', () => {
+  const Bar = require('../public/limitbar.js');
+  const now = Date.parse('2026-12-24T12:00:00+08:00');
+  const html = Bar.blockHtml(Bar.linesOf(null, now), now, [{ label: '<2倍>', note: '歲末', daysLeft: 11 }]);
+  assert.match(html, /⚡&lt;2倍&gt; 剩 11 天/);
+  assert.doesNotMatch(Bar.blockHtml(Bar.linesOf(null, now), now, []), /lnote/);
+});

@@ -55,7 +55,7 @@ const GETS = ['/api/state', '/api/actions', '/api/ledger?id=c-x', '/api/list', '
 const POSTS = [['/api/new', {}], ['/api/send', { conv: 'c-x', text: 'rm -rf', typed: true }], ['/api/start', { text: 'hi' }], ['/api/bang', { conv: 'c-x', line: 'whoami', typed: true }],
   ['/api/file/save', { path: path.join(os.tmpdir(), 'x.txt'), text: 'x', version: 'f'.repeat(40), typed: true }], ['/api/file/open', { path: os.homedir() }],
   ['/api/update', {}], ['/api/report/draft', { text: 'x' }], ['/api/installed/add', { name: 'x', url: 'http://evil.example' }], ['/api/close', { id: 'c-x' }],
-  ['/api/space', { n: 2 }], ['/tool/html', { key: 'x' }], ['/tool/look', { key: 'x' }], ['/tool/site', { key: 'x' }], ['/tool/act', { key: 'x', tool: 'Actions' }], ['/api/actions/line', { id: 'c-x', text: '把 --accent 換成 #2563eb', typed: true }], ['/api/actions/undo', { id: 'c-x', item: 'i1', typed: true }], ['/api/site/keep', { text: 'x', url: 'http://127.0.0.1:30600/', typed: true }], ['/door/v1/start', { text: 'hi' }], ['/api/day/add', { text: 'x' }]];
+  ['/api/space', { n: 2 }], ['/tool/html', { key: 'x' }], ['/tool/look', { key: 'x' }], ['/tool/site', { key: 'x' }], ['/tool/sift', { key: 'x' }], ['/tool/act', { key: 'x', tool: 'Actions' }], ['/api/actions/line', { id: 'c-x', text: '把 --accent 換成 #2563eb', typed: true }], ['/api/actions/undo', { id: 'c-x', item: 'i1', typed: true }], ['/api/site/keep', { text: 'x', url: 'http://127.0.0.1:30600/', typed: true }], ['/door/v1/start', { text: 'hi' }], ['/api/day/add', { text: 'x' }]];
 
 const PAGES = [
   { name: 'another port of 127.0.0.1', origin: 'http://127.0.0.1:30600', site: 'same-site' },

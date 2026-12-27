@@ -244,6 +244,23 @@ test('a paired phone: says things to a conversation, marked as from the phone, b
   } finally { t.stop(); }
 });
 
+test('a paired phone sends pictures alone, named as the phone page names them, and they reach Claude', async () => {
+  const t = await paired(await boot());
+  try {
+    const { withMarks, picsBody } = require('../public/phoneface.js');
+    const conv = (await desk(t, 'POST', '/api/new', {})).json.id;
+    // Over the 1 MB other requests are held to: a picture has the send route's own room.
+    const data = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2 * 1024 * 1024)]).toString('base64');
+    const pics = [{ n: 1, type: 'image/jpeg', data, url: 'blob:x' }];
+    const said = await phone(t, 'POST', '/api/send', { body: { conv, text: withMarks('', 1), typed: true, ...picsBody(pics) } });
+    assert.equal(said.status, 202, said.text);
+    const items = (await phone(t, 'GET', `/api/peek?id=${conv}`)).json.items;
+    const shown = items.find((item) => item.kind === 'user');
+    assert.equal(shown.images.length, 1);
+    assert.equal((await phone(t, 'GET', `/api/image?id=${shown.images[0].id}`)).status, 200, 'and the phone shows it in the thread');
+  } finally { t.stop(); }
+});
+
 test('a paired phone: a new work tile only in one of his projects; answers only once, never "always"', async () => {
   const t = await paired(await boot());
   try {
@@ -251,6 +268,9 @@ test('a paired phone: a new work tile only in one of his projects; answers only 
     assert.equal((await phone(t, 'POST', '/api/new', { body: { cwd: os.tmpdir() } })).status, 403);
     assert.equal((await phone(t, 'POST', '/api/new', { body: {} })).status, 200, 'a chat: no folder, nothing changed');
     assert.equal((await phone(t, 'POST', '/api/new', { body: { work: true } })).status, 403, 'work only in a named project');
+    // A terminal's session marked read, as from the desk's list; anything else that is no id stays refused.
+    assert.notEqual((await phone(t, 'POST', '/api/read', { body: { id: '22222222-2222-4222-8222-222222222222' } })).status, 403);
+    assert.equal((await phone(t, 'POST', '/api/read', { body: { id: '../x' } })).status, 403);
     // A chat carried to work: into one of his projects, never a folder made from the phone.
     assert.equal((await phone(t, 'POST', '/api/handoff', { body: { id: 'c-x', create: 'x', typed: true } })).status, 403);
     assert.equal((await phone(t, 'POST', '/api/handoff', { body: { id: 'c-x', cwd: os.tmpdir() } })).status, 403);

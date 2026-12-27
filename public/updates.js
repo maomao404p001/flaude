@@ -47,7 +47,7 @@
    * @param {Document} doc
    * @param {{post:Function, notice:(text:string, how?:any)=>void, drafts:()=>Array<{text:string}>, onClose:()=>void}} deps
    */
-  function create(doc, { post, notice, drafts, onClose }) {
+  function create(doc, { post, notice, drafts, listDrafts = () => ({}), onClose }) {
     const $ = (id) => doc.getElementById(id);
     const mark = $('newer');
     const veil = $('updated');
@@ -71,6 +71,9 @@
     /** What the server says, in the snapshot and in its 'update' events. */
     function set(next) {
       update = next || null;
+      // The server may be a new one: what is typed is said to it again, once the page has put its lines back.
+      typing = null;
+      setTimeout(tellTyping, 0);
       if (update && update.restarting) { restarting = true; notice('正在換新版，一下就回來', 'stay'); }
       // An update that did not take is said once as trouble, so 回報這個 is beside it.
       const failed = update && (update.trouble || (update.failed && update.failed.why));
@@ -103,10 +106,16 @@
 
     // Whether anything stands typed in a line: said to the server only when it changes.
     function tellTyping() {
-      const now = drafts().some((one) => one.text.trim());
-      if (now === typing) return;
-      typing = now;
-      post('/api/typing', { page: pageId, typing: now }).catch(() => { typing = null; });
+      const open = drafts();
+      const now = open.some((one) => one.text.trim());
+      // Which conversations hold something unsent, in a tile or in the list's line: 巡航 leaves those alone (lib/cruise.js).
+      const listed = listDrafts();
+      const convs = [...new Set(open.filter((one) => one.text.trim() || one.quote || one.pics > 0).map((one) => one.id)
+        .concat(Object.keys(listed).filter((id) => String(listed[id] || '').trim())))].sort();
+      const said = JSON.stringify([now, convs]);
+      if (said === typing) return;
+      typing = said;
+      post('/api/typing', { page: pageId, typing: now, convs }).catch(() => { typing = null; });
     }
     setInterval(tellTyping, TYPING_MS);
 

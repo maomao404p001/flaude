@@ -65,6 +65,17 @@
   const repeats = (pick) => pick.brief.startsWith(pick.text.replace(/…$/, ''));
 
   /** @param {object} item a card of kind `act` with `picks` */
+  /**
+   * A card Enter made (public/route.js): the tile was at work and the sentence did not lean on that work, so it went to a
+   * copy with what was said. Until the copy is back it can still wait its turn in the tile instead.
+   */
+  function routedHtml(item) {
+    if (!item.routed) return '';
+    const now = (item.states || {})[0];
+    const movable = !now || now.s === 'work';
+    return `<div class="ac-foot routed"><span class="dim">這格在忙，這句跟手上的事無關，所以帶著說過的話分去副本同時做</span>${movable ? '<button type="button" class="ac-key" data-back="1">改排隊</button>' : ''}</div>`;
+  }
+
   function html(item) {
     const sent = Array.isArray(item.sent) ? item.sent : null;
     const states = item.states || {};
@@ -76,7 +87,7 @@
     }).join('');
     const foot = alone ? '' : sent ? sentFoot(sent, states)
       : '<button type="button" class="ac-key" data-go="1"><b>Enter</b> 勾好的去做</button><span class="dim">按數字打勾。各自在一份副本裡做，收下之前不會動到專案</span>';
-    return `<ol class="pks${alone ? ' one' : ''}">${rows}</ol>${foot ? `<div class="ac-foot">${foot}</div>` : ''}`;
+    return `<ol class="pks${alone ? ' one' : ''}">${rows}</ol>${foot ? `<div class="ac-foot">${foot}</div>` : ''}${routedHtml(item)}`;
   }
 
   /** Ctrl+Enter: the typed line is something to do in a copy, not to say here. */
@@ -176,6 +187,8 @@
       if (event.target.closest('.trygo')) { list(); return; }
       if (event.target.closest('[data-take]')) { take(); return; }
       if (event.target.closest('[data-ship]')) { ship(); return; }
+      const back = event.target.closest('[data-back]');
+      if (back) { run('/api/tries/back', { id, item: back.closest('[data-id]').dataset.id }); return; }
       const button = event.target.closest('.pik, [data-go]');
       const item = button ? standing(items()) : null;
       if (!item || button.closest('[data-id]').dataset.id !== item.id) return;

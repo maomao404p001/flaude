@@ -66,3 +66,12 @@ test('answer: what was asked is a block at the right, the answer a card, the res
   const page = read('index.html');
   assert.ok(page.indexOf('/answer.js') > 0 && page.indexOf('/answer.js') < page.indexOf('/tile.js'));
 });
+
+test('the thread as drawn: a sentence said during a turn stands where its own turn began; one still waiting is not in it', () => {
+  const { shownOrder } = require('../public/answer.js');
+  const items = [
+    { id: 'u1', kind: 'user' }, { id: 'u2', kind: 'user', heardAfter: 'a1' }, { id: 't1', kind: 'tool' }, { id: 'a1', kind: 'text' },
+    { id: 't2', kind: 'tool' }, { id: 'a2', kind: 'text' }, { id: 'u3', kind: 'user', queued: true }, { id: 'u4', kind: 'user', queued: true, unsent: true },
+  ];
+  assert.deepStrictEqual(shownOrder(items).map((item) => item.id), ['u1', 't1', 'a1', 'u2', 't2', 'a2', 'u4']);
+});

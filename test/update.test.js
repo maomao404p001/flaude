@@ -33,6 +33,9 @@ function makeRemote() {
   const work = path.join(dir, 'work');
   git(dir, 'init', '-q', '--bare', '-b', 'main', bare);
   git(dir, 'init', '-q', '-b', 'main', work);
+  // No tidying in the background after a commit: it can hold index.lock when the next commit comes.
+  git(work, 'config', 'maintenance.auto', 'false');
+  git(work, 'config', 'gc.auto', '0');
   SHIPPED.forEach((name) => copyTree(path.join(ROOT, name), path.join(work, name)));
   const commit = (subject, change = () => {}) => {
     change(work);
@@ -87,6 +90,21 @@ test('update: a checkout is moved to the new main, and put back', async () => {
   assert.ok(!fs.existsSync(side));
   await steps.rollback(done);
   assert.equal(git(root, 'rev-parse', 'HEAD'), remote.first);
+});
+
+test('update: a new version in place counts as such, also when the side folder cannot be removed yet', async (t) => {
+  const remote = makeRemote();
+  const root = cloneOf(remote);
+  const second = remote.commit('second');
+  const side = steps.sideOf(root, 'git', remote.dir);
+  const ready = await steps.prepare({ root, kind: 'git', url: remote.bare, from: remote.first, side });
+  // As Windows says it while a virus scanner reads the pack just fetched.
+  const held = (real) => (dir, ...rest) => { if (dir === side) throw Object.assign(new Error('EPERM: operation not permitted, unlink'), { code: 'EPERM' }); return real(dir, ...rest); };
+  t.mock.method(fs, 'rmSync', held(fs.rmSync));
+  t.mock.method(fs.promises, 'rm', held(fs.promises.rm));
+  const done = await steps.swap({ root, kind: 'git', from: remote.first, ready });
+  assert.equal(done.to, second);
+  assert.equal(git(root, 'rev-parse', 'HEAD'), second);
 });
 
 test('update: a new version that does not load is never put in place', async () => {

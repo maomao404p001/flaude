@@ -24,7 +24,9 @@ function setUp(spelled = (dir) => dir) {
     item: (conv, id) => cards.find((one) => one.id === id && one.conv === conv) || null,
   };
   const routes = createActionRoutes({ dataDir, convOf: () => undefined, attach: () => {}, folderOf: (conv) => folders[conv] || '', folders: () => Object.values(folders),
-    projects: { list: async () => [] }, thread });
+    projects: { list: async () => [] }, thread,
+    // These tests are about what comes before what; with git slow on a busy machine the 3 s a turn waits at most ran out.
+    readyMs: 60000 });
   let n = 0;
   const line = (text, more = {}) => routes.post('/api/actions/line', { id: 'c-a', text, typed: true, ...more });
   const undo = (item, more = {}) => routes.post('/api/actions/undo', { id: 'c-a', item, typed: true, ...more });

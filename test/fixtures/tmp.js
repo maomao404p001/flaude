@@ -20,6 +20,7 @@ const path = require('path');
 const PREFIX = 'flaude-test-';
 const MADE_BY = '.made-by';
 let home = '';
+let enders = [];
 
 /** This process's own folder in the temp folder, made the first time it is asked for. */
 function homeDir() {
@@ -53,9 +54,30 @@ function removeAll() {
   }
 }
 
+/**
+ * What lives as long as the test file (a browser its tests share) is ended before the folders go. With an after()
+ * of its own it would be ended behind them, and a browser still open writes its folder back where nothing locks it.
+ * @param {()=>any} end
+ */
+function endFirst(end) {
+  enders = enders.concat(end);
+  // A test file run by itself (node test/x.test.js) removes its folders at exit only.
+  if (!process.env.NODE_TEST_CONTEXT) require('node:test').after(end);
+}
+
+/** On a busy machine a browser's helpers hold a file in its profile for some seconds after it has gone (6 s seen). */
+const HELD_MS = 30000;
+
+async function endAndRemove() {
+  try { for (const end of enders) await end(); } finally {
+    const until = Date.now() + HELD_MS;
+    while (!removeAll() && Date.now() < until) await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+}
+
 // When the file's tests are over, under node --test (a script that is not a test file starts no test run by it);
 // what cannot be removed yet, a server of the file's own still closing, is tried again at exit.
-if (process.env.NODE_TEST_CONTEXT) require('node:test').after(() => { removeAll(); });
+if (process.env.NODE_TEST_CONTEXT) require('node:test').after(endAndRemove);
 process.on('exit', () => { removeAll(); });
 
-module.exports = { tempDir, removeAll, PREFIX, MADE_BY };
+module.exports = { tempDir, endFirst, endAndRemove, removeAll, PREFIX, MADE_BY };

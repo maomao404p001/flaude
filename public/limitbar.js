@@ -85,16 +85,20 @@
    * The two lines; a countdown after them while a window is spent. Where each fills to and where its tick stands
    * are data attributes, set as styles by place(): the page's policy allows no style written into its HTML.
    */
-  function blockHtml(lines, now) {
+  // What the person keeps in mind about the subscription (lib/limits.js notesOf): a badge on the bar, and a line in its tip and sheet.
+  const noteBadge = (notes) => (notes || []).map((one) => `<span class="lnote" title="${escapeText(one.note)}">⚡${escapeText(one.label)} 剩 ${one.daysLeft} 天</span>`).join('');
+  const noteWords = (notes) => (notes || []).map((one) => `${one.note || one.label}，還有 ${one.daysLeft} 天`).join('；');
+
+  function blockHtml(lines, now, notes) {
     const rows = lines.map((one) => `<span class="lim${one.level ? ` ${one.level}` : ''}${one.known ? '' : ' unknown'}"><b>${escapeText(one.label)}</b>`
       + `<span class="lw"><span class="gauge"><i data-fill="${one.fill.toFixed(3)}"></i></span>`
       + (one.tick >= 0 && !one.out ? `<s data-tick="${(one.tick * 100).toFixed(1)}"></s>` : '') + '</span></span>').join('');
     const out = lines.filter((one) => one.out && one.resetsAt).sort((a, b) => a.resetsAt - b.resetsAt)[0];
-    return `<span class="lims">${rows}</span>${out ? `<span class="cd">${escapeText(countdown(out.resetsAt - now))}</span>` : ''}`;
+    return `${noteBadge(notes)}<span class="lims">${rows}</span>${out ? `<span class="cd">${escapeText(countdown(out.resetsAt - now))}</span>` : ''}`;
   }
 
   /** The sheet: each window in figures, and the other models that are out until when. */
-  function sheetHtml(lines, rests, now) {
+  function sheetHtml(lines, rests, now, notes) {
     const rows = lines.map((one) => {
       const said = !one.known ? '還不知道' : one.out ? `用完了${one.resetsAt ? `，${when(one.resetsAt, now)} 恢復（還有 ${countdown(one.resetsAt - now)}）` : ''}`
         : `用了 ${one.used}%，剩 ${100 - one.used}%${one.resetsAt ? `，${when(one.resetsAt, now)} 重算` : ''}`;
@@ -104,7 +108,8 @@
       .map(([name, until]) => `<div class="lrow out"><span class="ln">${escapeText(name)}</span><span>額度用完，${escapeText(when(until, now))} 恢復（還有 ${escapeText(countdown(until - now))}）</span></div>`).join('');
     const at = saidAt(lines);
     const age = at ? `<p class="dim">Claude Code ${escapeText(now - at > STALE_MS ? ago(now - at) : '剛剛')}說的。線往右填是用掉的，小刻度是這個時段走到哪；線跑在刻度前面，就是用得比額度回來得快。</p>` : '';
-    return rows + others + age;
+    const kept = (notes || []).length ? `<div class="lrow note"><span class="ln">記得</span><span>${escapeText(noteWords(notes))}</span></div>` : '';
+    return kept + rows + others + age;
   }
 
   /** The fills and ticks blockHtml marked, put where they belong. */
@@ -115,9 +120,9 @@
 
   /**
    * @param {Document} doc
-   * @param {{onClose:()=>void, now?:()=>number}} deps
+   * @param {{onClose:()=>void, onOpen?:()=>void, now?:()=>number}} deps
    */
-  function create(doc, { onClose, now = Date.now }) {
+  function create(doc, { onClose, onOpen = () => {}, now = Date.now }) {
     const el = doc.getElementById('limits');
     const veil = doc.getElementById('limits-sheet');
     let limits = null;
@@ -125,17 +130,21 @@
 
     function draw() {
       const lines = linesOf(limits, now());
-      el.innerHTML = blockHtml(lines, now());
+      const notes = (limits && limits.notes) || [];
+      // Which account this is, when there is more than one (public/accounts.js).
+      const account = Number.isInteger(limits && limits.account) ? limits.account : 0;
+      el.innerHTML = (account ? `<span class="acct">${account}</span>` : '') + blockHtml(lines, now(), notes);
       place(el);
-      el.dataset.tipText = tipOf(lines, now());
+      el.dataset.tipText = (account ? `現在用帳號 ${account}。` : '') + (notes.length ? `記得：${noteWords(notes)}。` : '') + tipOf(lines, now());
       const at = saidAt(lines);
       el.classList.toggle('stale', Boolean(at) && now() - at > STALE_MS);
-      if (!veil.hidden) doc.getElementById('limits-body').innerHTML = sheetHtml(lines, rests, now());
+      if (!veil.hidden) doc.getElementById('limits-body').innerHTML = sheetHtml(lines, rests, now(), notes);
     }
 
     function open() {
-      doc.getElementById('limits-body').innerHTML = sheetHtml(linesOf(limits, now()), rests, now());
+      doc.getElementById('limits-body').innerHTML = sheetHtml(linesOf(limits, now()), rests, now(), (limits && limits.notes) || []);
       veil.hidden = false;
+      onOpen();
       veil.querySelector('.sheet').focus();
     }
     function close() { if (veil.hidden) return; veil.hidden = true; onClose(); }

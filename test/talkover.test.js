@@ -4,6 +4,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const Job = require('../lib/job');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -85,7 +86,7 @@ test('talk over: what the chat comes to goes back into the same work conversatio
   assert.equal(Object.keys(snap.convs).length, 3, 'the first chat tile, the work and the chat: nothing new was made');
   const there = snap.items[work];
   assert.deepEqual(there.slice(-2).map((item) => [item.kind, item.text]), [['line', `從聊天帶回來 · 只帶 ${CAME_TO.length} 字`], ['user', backSentence(CAME_TO)]]);
-  assert.equal(t.procs[0].sent[2], backSentence(CAME_TO));
+  assert.equal(t.procs[0].sent[2], Job.sentence(backSentence(CAME_TO)), 'handed over whole (lib/job.js)');
   const here = snap.items[chat];
   assert.equal(here[here.length - 1].text, `已帶回 ${snap.convs[work].name} 那一格`);
   // Taken to another project instead, it is the first handoff as it always was.
@@ -152,4 +153,51 @@ test('talk over: Alt+G in such a chat offers the work it came from first, then t
   assert.deepEqual(carryRows(projects, '', back).map((row) => [row.kind || 'project', row.name]), [['back', 'shop'], ['project', 'shop'], ['project', 'blog']]);
   assert.deepEqual(carryRows(projects, 'blo', back).map((row) => row.name), ['blog'], 'typing looks for a project');
   assert.deepEqual(carryRows(projects, '', null).map((row) => row.kind || 'project'), ['project', 'project']);
+});
+
+test('好，交給它做完 in a work tile: the work goes on in a tile beside it with all that was said, and this one stays to talk in', async () => {
+  const t = setup();
+  const work = t.ws.newTile({ cwd: 'C:\\code\\shop' });
+  await t.ws.send(work, { text: '首頁要快一點' });
+  t.reply(t.procs[0], '我可以把快取改成可以設定。要我做嗎？');
+  assert.equal(t.ws.setPermission(work, 'plan').ok, true);
+  assert.ok((await t.ws.handOver(work, { text: '  ' })).error, 'nothing to hand over');
+  const made = await t.ws.handOver(work, { text: '好' });
+  assert.match((await t.ws.handOver(work, { text: '好' })).error, /已經交辦過了/, 'a second press (another tab) does not start the same work twice');
+  const snap = t.ws.snapshot();
+  assert.deepEqual([snap.tiles.includes(made.id), snap.focus], [true, work], 'beside it, and the focus stays where the talk is');
+  assert.deepEqual([snap.convs[made.id].cwd, snap.convs[made.id].chat, snap.convs[made.id].job.state], ['C:\\code\\shop', false, 'run']);
+  const goes = t.procs[t.procs.length - 1];
+  assert.deepEqual([goes.opts.resume, goes.opts.fork], [UUID, true], 'it goes on from this conversation, under a new id');
+  assert.ok(goes.sent[0].startsWith('好\n\n（Flaude 交辦'));
+  assert.equal(snap.convs[work].job, null, 'nothing is handed over here');
+  assert.deepEqual([snap.convs[made.id].permMode, snap.convs[work].permMode], ['plan', 'plan'], 'the tile\'s permission mode goes with the work');
+  const card = snap.items[work].pop();
+  assert.deepEqual([card.kind, card.to, card.state], ['handed', made.id, 'run'], 'a 交辦卡 stands where the talk is');
+  assert.ok((await t.ws.handOver('c-none', { text: '好' })).error);
+});
+
+test('handed over beside: Claude in the first tile is told so with the next sentence, and hears what it came to once it is taken', async () => {
+  const t = setup();
+  const work = t.ws.newTile({ cwd: 'C:\\code\\shop' });
+  await t.ws.send(work, { text: '首頁要快一點' });
+  t.reply(t.procs[0], '我可以把快取改成可以設定。要我做嗎？');
+  const made = await t.ws.handOver(work, { text: '好' });
+  const beside = t.procs[t.procs.length - 1];
+  await t.ws.send(work, { text: '那登入頁呢' });
+  const said = t.procs[0].sent.pop();
+  assert.match(said, /^（Flaude 自動附註[^）]*已經交給旁邊另一格/, 'told in front of the next sentence');
+  assert.ok(said.endsWith('那登入頁呢'));
+  t.reply(t.procs[0], '登入頁也可以。');
+  t.reply(beside, '目的：首頁快取可設定\n\n做完是：\n1. 可以設定秒數\n2. 有測試\n\n進度：✓ 1');
+  const going = t.ws.snapshot().items[work].find((item) => item.kind === 'handed');
+  assert.deepEqual([going.goal, going.criteria, going.progress, going.state], ['首頁快取可設定', ['可以設定秒數', '有測試'], [1], 'run'], 'the card ticks as the work goes');
+  t.reply(beside, '做完：\n1. ✓ 可以設定秒數（測試 3/3）\n2. ✓ 有測試\n\n給 Jeff\n改了什麼：首頁快取秒數可以設定\n感覺得到：不用\n要你做：不用');
+  assert.equal(t.ws.snapshot().convs[made.id].job.state, 'review');
+  const done = t.ws.snapshot().items[work].find((item) => item.kind === 'handed');
+  assert.deepEqual([done.state, done.card && done.card.what], ['review', '首頁快取秒數可以設定'], 'done: what it came to, in plain words');
+  assert.deepEqual(await t.ws.jobAct(made.id, 'take'), { ok: true });
+  assert.equal(t.ws.snapshot().items[work].find((item) => item.kind === 'handed').state, 'taken');
+  await t.ws.send(work, { text: '好了嗎' });
+  assert.match(t.procs[0].sent.pop(), /已經收下。目的：首頁快取可設定\n結果：\n- ✓ 可以設定秒數（測試 3\/3）[\s\S]*好了嗎$/);
 });

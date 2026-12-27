@@ -142,7 +142,7 @@ test('site build: both languages, the live demo and its files, and nothing that 
   assert.ok(demo.indexOf('core.js') < demo.indexOf('server.js') && demo.indexOf('server.js') < demo.indexOf('client.js'));
   assert.match(read('site.css'), /prefers-color-scheme: light/);
   assert.match(read('demo', 'themes.css'), /\[data-theme="rose-pine-dawn"\]/);
-  assert.equal(JSON.parse(read('demo', 'themes.json')).themes.length, 12);
+  assert.equal(JSON.parse(read('demo', 'themes.json')).themes.length, 13);
 });
 
 test('site demo: the day\'s board works behind the canned Claude: lines are there, one is handed out and answered, one is finished', async () => {
@@ -200,7 +200,7 @@ function demoPage(search = '') {
   const page = { location: { search }, crypto: require('crypto').webcrypto, setTimeout, clearTimeout, URL, URLSearchParams, console };
   page.self = page;
   vm.createContext(page);
-  ['md.js', 'preview.js', 'spaces.js', 'day.js', 'offer.js', 'seed.js', 'core.js', 'hours.js', 'server.js'].forEach((file) => vm.runInContext(read('demo', file), page, { filename: file }));
+  ['md.js', 'preview.js', 'spaces.js', 'day.js', 'offer.js', 'live.js', 'seed.js', 'core.js', 'hours.js', 'server.js'].forEach((file) => vm.runInContext(read('demo', file), page, { filename: file }));
   const post = (url, body) => page.fetch(url, { method: 'POST', headers: {}, body: JSON.stringify(body) }).then(async (res) => ({ status: res.status, data: await res.json() }));
   const get = (url) => page.fetch(url).then((res) => res.json());
   return { page, post, get };

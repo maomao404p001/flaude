@@ -18,10 +18,25 @@
   const KINDS = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-  /** The rows: follow the phone, the themes, what can be done; only the themes that match while something is typed. */
-  function rowsOf(themes, query) {
-    const found = filterThemes(themes, query).map((theme) => ({ kind: 'theme', theme }));
-    return String(query || '').trim() ? found : [{ kind: 'follow' }].concat(found, { kind: 'copy' }, { kind: 'wall' });
+  const GROUPS = [
+    { key: 'own', name: '自己的', has: (theme) => theme.own },
+    { key: 'dark', name: '暗色', has: (theme) => !theme.own && theme.dark },
+    { key: 'light', name: '亮色', has: (theme) => !theme.own && !theme.dark },
+  ];
+  const groupOf = (theme) => (GROUPS.find((one) => one.has(theme)) || GROUPS[1]).key;
+
+  /**
+   * The rows: follow the phone, then the themes and what can be done, each kind under a heading that opens. While
+   * something is typed, only the themes that match, with no headings.
+   * @param {string} open the group that is open, or ''
+   */
+  function rowsOf(themes, query, open = '') {
+    const themeRows = (list) => list.map((theme) => ({ kind: 'theme', theme }));
+    if (String(query || '').trim()) return themeRows(filterThemes(themes, query));
+    const grouped = GROUPS.map((one) => ({ ...one, themes: themes.filter((theme) => groupOf(theme) === one.key) })).filter((one) => one.themes.length)
+      .flatMap((one) => [{ kind: 'group', key: one.key, name: one.name, count: one.themes.length, open: open === one.key }].concat(open === one.key ? themeRows(one.themes) : []));
+    const make = [{ kind: 'group', key: 'make', name: '做自己的', count: 0, open: open === 'make' }].concat(open === 'make' ? [{ kind: 'copy' }, { kind: 'wall' }] : []);
+    return [{ kind: 'follow' }].concat(grouped, make);
   }
 
   /** The theme a choice comes to: '' (or one that is gone) is the phone's own light or dark. */
@@ -130,24 +145,28 @@
     const find = $('look-find');
     let rows = [];
     let said = '';
+    // One group open at a time: the one the theme shown is in, when the menu opens.
+    let group = '';
+    const groupShown = () => (look.choice() && look.theme().vars ? groupOf(look.theme()) : '');
     const isOpen = () => !$('look').hidden;
     const tick = (on) => `<span class="tk">${on ? '✓' : ''}</span>`;
 
     function rowHtml(row) {
       const shown = escapeText(look.theme().name);
       if (row.kind === 'follow') return `${tick(!look.kept())}<span class="rn">跟著手機的深淺色</span>`;
+      if (row.kind === 'group') return `<span class="rn">${row.name}</span>${row.count ? `<span class="md">${row.count}</span>` : ''}<i class="caret"></i>`;
       if (row.kind === 'copy') return `<span class="tk">+</span><span class="rn">複製「${shown}」來改</span>`;
       if (row.kind === 'wall') return `<span class="tk">+</span><span class="rn">放一張自己的圖當桌布</span>`;
       const { theme } = row;
-      return `${tick(theme.name === look.kept())}<span class="rn">${escapeText(theme.name)}</span><span class="md">${theme.own ? '自己的' : theme.dark ? '暗' : '亮'}</span>`
+      return `${tick(theme.name === look.kept())}<span class="rn">${escapeText(theme.name)}</span><span class="md">${theme.dark ? '暗' : '亮'}</span>`
         + `<span class="sw">${swatchOf(theme).map((colour) => `<i data-c="${escapeText(colour)}"></i>`).join('')}</span>`;
     }
     const isShown = (row) => (row.kind === 'theme' ? row.theme.name === look.choice() : row.kind === 'follow' && !look.choice());
 
     function draw() {
-      rows = rowsOf(look.themes(), find.value);
+      rows = rowsOf(look.themes(), find.value, group);
       $('look-rows').innerHTML = rows.length
-        ? rows.map((row, n) => `<button type="button" class="lk${isShown(row) ? ' on' : ''}${row.kind === 'copy' || row.kind === 'wall' ? ' do' : ''}" data-n="${n}">${rowHtml(row)}</button>`).join('')
+        ? rows.map((row, n) => `<button type="button" class="lk${isShown(row) ? ' on' : ''}${row.kind === 'copy' || row.kind === 'wall' ? ' do' : ''}${row.kind === 'group' ? ` lg${row.open ? ' open' : ''}` : ''}" data-n="${n}"${row.kind === 'group' ? ` aria-expanded="${row.open}"` : ''}>${rowHtml(row)}</button>`).join('')
         : '<div class="none">沒有這個名字的配色。</div>';
       // The page allows no style written into its markup: each swatch is given its colour here.
       $('look-rows').querySelectorAll('.sw i').forEach((el) => { el.style.background = el.dataset.c; });
@@ -163,10 +182,11 @@
       $('look').hidden = false;
       find.value = '';
       said = '';
+      group = groupShown();
       draw();
       toShown();
       // Not focused: that would bring the keyboard up over the list. A theme added on the computer shows now.
-      look.refresh().then(() => { if (isOpen()) { draw(); toShown(); } }, (err) => { if (isOpen()) { said = err.message; draw(); } });
+      look.refresh().then(() => { if (isOpen()) { group = group || groupShown(); draw(); toShown(); } }, (err) => { if (isOpen()) { said = err.message; draw(); } });
     }
 
     function close(keep) {
@@ -182,6 +202,7 @@
         await look.refresh();
         if (!isOpen()) return;
         look.show(made.name);
+        group = groupShown();
         said = `已複製到電腦上的 ${made.dir}。在電腦上改裡面的 colors.toml，再打開這張選單就看得到。`;
       } catch (err) { said = err.message; }
       if (isOpen()) { draw(); toShown(); }
@@ -192,6 +213,7 @@
       const row = el && rows[Number(el.dataset.n)];
       if (!row) return;
       said = '';
+      if (row.kind === 'group') { group = row.open ? '' : row.key; draw(); return; }
       if (row.kind === 'copy') { copy(); return; }
       if (row.kind === 'wall') { $('look-file').click(); return; }
       look.show(row.kind === 'theme' ? row.theme.name : '');
@@ -224,5 +246,5 @@
     return { open, isOpen };
   }
 
-  return { rowsOf, themeFor, readWalls, create };
+  return { rowsOf, groupOf, themeFor, readWalls, create };
 });

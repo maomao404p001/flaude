@@ -67,20 +67,36 @@ body.phone #rows { flex: none; min-height: 0; padding: 0; overflow: visible; }
 #read-only { border-top: 1px solid var(--line); }
 
 /* The line: it grows with what is typed (public/phonethread.js), up to six lines. */
-#composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom) * 0); border-top: 1px solid var(--line); background: var(--bg); }
-.line-row { display: flex; align-items: flex-end; gap: 8px; }
-#say { flex: 1; min-width: 0; height: 54px; padding: 14px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--soft); color: var(--fg); font: inherit; line-height: 26px; resize: none; overflow-y: hidden; }
+#composer { padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+.line-row { display: flex; align-items: flex-end; gap: 4px; }
+#say { flex: 1; min-width: 0; height: 54px; padding: 13px 58px 13px 18px; border: 1px solid var(--line); border-radius: 27px; background: var(--soft); color: var(--fg); font: inherit; line-height: 26px; resize: none; overflow-y: hidden; }
 #say.scrolls { overflow-y: auto; }
-#say:focus { outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 0; }
+#say:focus { outline: none; border-color: var(--accent); }
 .round { flex: none; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; }
-#send { background: var(--accent); }
-#send::before { content: ""; width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-bottom: 11px solid var(--bg); transform: translateY(-1px); }
-#stop { border: 1.5px solid var(--red); }
-#stop::before { content: ""; width: 12px; height: 12px; border-radius: 2px; background: var(--red); }
+/* Inside the line, at its right end and on its last row; what a finger hits is larger than the circle. Faint while there is nothing to send. */
+#send { position: relative; order: 1; width: 40px; height: 40px; margin: 0 7px 7px -51px; background: var(--accent); transition: background .15s; }
+#send::after { content: ""; position: absolute; inset: -7px; }
+#send svg { width: 22px; height: 22px; fill: none; stroke: var(--bg); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#composer:has(#say:placeholder-shown):has(#pics[hidden]):has(#quote-chip[hidden]) #send { background: var(--faint); }
+#stop { order: 2; width: 44px; margin: 0; height: 54px; border-radius: 22px; }
+#stop::before { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--red); }
 #quote-chip { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 6px 4px 6px 10px; border-left: 2px solid var(--accent); color: var(--mid); font-size: calc(13px * var(--z)); }
 #quote-chip[hidden] { display: none; }
 #quote-text { flex: 1; min-width: 0; max-height: 4.8em; overflow: hidden; }
 #quote-drop { flex: none; width: 44px; height: 44px; font-size: 20px; color: var(--dim); }
+
+/* ＋ beside the line, and the pictures it adds, over the line until they are sent. They wrap: a strip to push
+   sideways would be taken for the swipe back to the list. */
+#add-pic { width: 44px; }
+#add-pic::before { content: ""; width: 20px; height: 20px; background: linear-gradient(var(--accent), var(--accent)) center / 20px 2px no-repeat, linear-gradient(var(--accent), var(--accent)) center / 2px 20px no-repeat; }
+#pics { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 8px; }
+#pics[hidden] { display: none; }
+#pics .shot { position: relative; width: 64px; height: 64px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--soft); }
+#pics .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#pics .shot.reading img { opacity: .4; }
+/* The mark is small; what a finger hits is 44 px. */
+#pics .shot button { position: absolute; top: 0; right: 0; width: 44px; height: 44px; }
+#pics .shot button::before { content: "×"; position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 16px; line-height: 22px; text-align: center; }
 
 /* Files: the desk's open files, read here. */
 #file-view { padding: 4px 16px 20px; }
@@ -193,8 +209,21 @@ html[data-motion="off"] #card .card { animation: none; }
 /* The list, the headers and the tabs are things to press, not text to pick up: a held finger never selects in them. */
 #view-list, .top, #tabs, .card { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 #view-list input, #view-list textarea, .card input, .card textarea { -webkit-user-select: text; user-select: text; }
-/* A chat's question whether to take it to work: answered by typing 要, no button. */
-#thread .carry-ask { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--accent); font-size: calc(14px * var(--z)); }
+/* 帶去做事 under a chat's latest answer: one wide button to press. Its key is the desk's, and so is 開新的, which makes a folder. */
+#thread .offer kbd, #thread .offer.new { display: none; }
+#thread .offer { min-height: 48px; align-items: center; justify-content: center; border-radius: 12px; font-size: calc(15px * var(--z)); }
+#thread .offer:not(.live):not(.going) { min-height: 0; padding: 2px 12px; font-size: calc(12px * var(--z)); }
+#thread .offer.live:not(.rep), #thread .offer.going { width: 100%; background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+#thread .offer.live:active { opacity: .75; }
+#thread .offer.going { opacity: .6; }
+/* A sentence on its way stands where it will stand, a little faint; one that did not go says why, with what to do about it. */
+#outbox { max-width: none; }
+#outbox .msg.user { max-width: 88%; }
+#outbox .out.going, #outbox .out.sent { opacity: .6; }
+.out-why { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: 6px 0 0; }
+.out-why p { flex: 1 0 100%; margin: 0; text-align: right; font-size: calc(12px * var(--z)); color: var(--red); }
+.out-why button { min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--accent); color: var(--bg); font-weight: 600; font-size: calc(14px * var(--z)); }
+.out-why button.quiet { background: none; color: var(--mid); border: 1px solid var(--line); font-weight: 400; }
 #rows .state.chat { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 #rows .state.work { color: #f0a020; border: 1px solid color-mix(in srgb, #f0a020 40%, transparent); }
 #rows .del-note { margin: 16px; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--dim); font-size: calc(13px * var(--z)); line-height: 1.6; }
@@ -217,6 +246,37 @@ html[data-motion="off"] #card .card { animation: none; }
 #pick-acts .restore { background: #3b82f6; }
 #pick-acts button:disabled { opacity: .4; }
 #view-list.picking #list-scroll { padding-bottom: 64px; }
+/* Where a row's conversation lives, plain words beside its last ones: no box, so a box always means something is going on. */
+#rows .place { flex: none; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: normal; font-size: calc(11.5px * var(--z)); color: var(--dim); }
+#rows .state.ask { color: var(--bg); background: var(--ask); }
+
+/* An open conversation: work has a filled 做事 and its project, on a ground of its own; a chat is plain. */
+.head { flex: 1; min-width: 0; padding: 6px 0; }
+.head h1 { line-height: 1.4; }
+#thread-kind { margin: 2px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px * var(--z)); line-height: 1.5; color: var(--dim); }
+#thread-kind:empty { display: none; }
+#thread-kind b { display: inline-block; margin-right: 6px; padding: 0 7px; border-radius: 6px; background: var(--accent); color: var(--bg); font-weight: 600; }
+#view-thread.work .top, #view-thread.work #composer { background: color-mix(in srgb, var(--accent) 13%, var(--bg)); }
+#view-thread.work #thread-kind { color: var(--fg); }
+#view-thread.work #say { background: var(--bg); }
+
+/* The list by project: the project is the heading, its conversations are plain lines under it, set in from its face. */
+/* It goes up with its rows: held at the top, it stood there over none of them, a project of 2 that looked empty. */
+#rows .phead { display: flex; align-items: center; gap: 12px; padding: 14px 16px 6px 14px; background: color-mix(in srgb, var(--bg) 80%, transparent); }
+#rows .prow + .phead { padding-top: 22px; border-top: 1px solid var(--line); }
+#rows .phead .face { --tcr: hsl(var(--h, 210) var(--ts) var(--tl)); width: 34px; height: 34px; border-radius: 10px; background: var(--tcr); font-size: calc(15px * var(--z)); }
+#rows .phead.pinned .face { background: none; }
+#rows .phead.asking .face { background: var(--ask); color: var(--bg); font-weight: 700; }
+#rows .phead.asking b { color: var(--ask); }
+#rows .phead.chat .face { background: transparent; border: 1px solid var(--dim); color: var(--fg); border-radius: 50%; }
+#rows .phead b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(18px * var(--z)); font-weight: 700; color: var(--fg); }
+#rows .phead .count { flex: none; font-size: calc(12px * var(--z)); color: var(--dim); }
+#rows .row { min-height: 60px; padding: 8px 16px 8px 60px; }
+#rows .r1 .rn { font-weight: 400; font-size: calc(14.5px * var(--z)); }
+#rows .row.unread .r1 .rn { font-weight: 600; }
+#rows .r2 .ru, #rows .row.unread .r2 .ru { font-size: calc(12.5px * var(--z)); color: var(--dim); }
+#rows .prow + .prow .row::before { display: none; }
+#view-list.picking #rows .row::before { display: block; }
 
 /* The theme button, top right of the list: a dot in the theme's own colours. */
 .theme-pick { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 44px; padding: 0; }
@@ -228,7 +288,8 @@ html:has(body.phone), body.phone { background: var(--desk, var(--bg)); }
 #phone-wall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
 body.phone #views, body.phone #tabs { position: relative; z-index: 1; }
 #view-thread, #view-files, #view-more { background: var(--bg); }
-#view-list .top, body.phone #tabs { background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* No blur here: nothing passes under these two, and an iPhone smears their own words with it. */
+#view-list .top, body.phone #tabs { background: color-mix(in srgb, var(--bg) 86%, transparent); }
 #rows .row { background: color-mix(in srgb, var(--bg) 80%, transparent); }
 #rows .tray { text-shadow: 0 0 6px var(--bg); }
 #rows .prow:not(.slid) .acts, #rows .prow:not(.slid) .lacts { visibility: hidden; }
@@ -245,14 +306,47 @@ body.phone .lk .sw i { width: 10px; }
 #look-foot #look-keep { color: var(--accent); font-weight: 600; }
 #look-walls { display: flex; align-items: center; }
 #look-back { margin-left: auto; }
-/* ＋ beside the line: pictures and files to send along, shown as chips above it until sent. */
-#attach { background: var(--soft); color: var(--accent); font-size: 26px; line-height: 1; border: 1px solid var(--line); }
-#att-chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 8px; padding: 2px 0; }
-#att-chips[hidden] { display: none; }
-#att-chips .att { position: relative; flex: none; display: flex; align-items: center; gap: 6px; max-width: 200px; height: 56px; padding: 0 28px 0 10px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); color: var(--fg); font-size: calc(12.5px * var(--z)); }
-#att-chips .att.pic { width: 56px; padding: 0; overflow: hidden; }
-#att-chips .att img { width: 100%; height: 100%; object-fit: cover; }
-#att-chips .att b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#att-chips .att i { font-style: normal; }
-#att-chips .att em { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); color: #fff; font-style: normal; }
-#att-chips .att button { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; font-size: 14px; line-height: 22px; }
+
+/* Reading or writing, the page is plain to its edges: what shows behind the keyboard's own bar is its ground, not a hill. */
+html:has(#view-list[hidden]), body.phone:has(#view-list[hidden]) { background: var(--bg); }
+body.phone:has(#view-list[hidden]) #phone-wall, body.phone:has(#view-list[hidden]) #phone-pic { display: none; }
+/* In a conversation the whole height is its own: no tab bar; the ‹ at the top and the swipe go back. */
+body.phone:has(#view-thread:not([hidden])) #tabs { display: none; }
+#read-only { padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+body.typing #composer { padding-bottom: 8px; }
+/* Over the line while the end is out of sight. */
+.end-spot { position: relative; height: 0; z-index: 4; }
+#to-end { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--accent); font-size: calc(13.5px * var(--z)); white-space: nowrap; box-shadow: 0 3px 12px color-mix(in srgb, var(--desk, #000) 40%, transparent); }
+#to-end[hidden] { display: none; }
+/* 做了 N 步: a finger's height, and still when the thread is drawn again. */
+#thread .foldline { min-height: 44px; align-items: center; margin: 0; font-size: calc(13px * var(--z)); animation: none; }
+#thread .foldline::before { content: none; }
+#thread .foldline::after { content: "›"; color: var(--dim); font-size: 1.3em; line-height: 1; transition: transform .15s; }
+#thread .foldline.open::after { transform: rotate(90deg); }
+/* Typing: no tab bar between the line and the keyboard; the ground goes on under the keyboard's bar. */
+body.typing #tabs { display: none; }
+html:has(body.typing #view-thread.work:not([hidden])), body.phone.typing:has(#view-thread.work:not([hidden])) { background: color-mix(in srgb, var(--accent) 13%, var(--bg)); }
+/* In a conversation a notice stands under its header: at the bottom it covered the send button, just when a failed send is tried again. */
+body.phone:has(#view-thread:not([hidden])) #notice { bottom: auto; top: calc(72px + env(safe-area-inset-top)); }
+
+/* What is folded: a row with an arrow, pointing right until it is opened. */
+.phead .caret, .lg .caret { flex: none; width: 0; height: 0; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 6px solid var(--dim); transition: transform var(--t-mid, .2s) ease-out; }
+.phead.open .caret, .lg.open .caret { transform: rotate(90deg); }
+#rows .phead { width: 100%; min-height: 62px; padding: 10px 16px 10px 14px; text-align: left; }
+#rows .phead + .phead, #rows .prow + .phead { padding-top: 10px; border-top: 1px solid var(--line); }
+#rows .phead:active { background: var(--soft); }
+#rows .phead .hb { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+#rows .phead b { flex: none; font-size: calc(16px * var(--z)); }
+#rows .phead .hs { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12.5px * var(--z)); color: var(--mid); }
+body.phone .lg { color: var(--fg); font-weight: 600; }
+body.phone .lg ~ .lg { border-top: 1px solid var(--line); }
+body.phone .lk.do { margin-top: 0; box-shadow: none; }
+.card-more summary, .more summary { display: flex; align-items: center; justify-content: space-between; min-height: 52px; color: var(--fg); list-style: none; border-top: 1px solid var(--line); }
+.card-more summary { padding: 0 4px; color: var(--dim); }
+.card-more summary::-webkit-details-marker, .more summary::-webkit-details-marker { display: none; }
+.card-more summary::after, .more summary::after { content: ""; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 6px solid var(--dim); }
+.card-more[open] summary::after, .more details[open] summary::after { transform: rotate(90deg); }
+.more details p { margin: 0 0 14px; }
+/* A file going along with the next sentence: its name, where a picture shows itself. */
+#pics .shot.file { display: flex; align-items: center; width: auto; max-width: 200px; padding: 0 30px 0 10px; }
+#pics .shot.file b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: calc(12.5px * var(--z)); }

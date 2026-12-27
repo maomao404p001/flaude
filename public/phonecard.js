@@ -19,13 +19,18 @@
     const isOpen = () => !veil.hidden;
 
     /**
-     * @param {{title:string, note?:string, actions:Array<{label:string, run:()=>void, quiet?:boolean}>, html?:string}} what
+     * @param {{title:string, note?:string, actions:Array<{label:string, run:()=>void, quiet?:boolean}>, more?:Array<{label:string, run:()=>void}>, html?:string}} what
+     *   more: actions wanted seldom, folded under one row until it is pressed
      *   html: something to show above the actions, already escaped by the caller
      */
     function open(what) {
-      actions = what.actions || [];
+      const first = what.actions || [];
+      const more = what.more || [];
+      actions = first.concat(more);
+      const rowOf = (one, i) => `<button type="button" class="card-act${one.quiet ? ' quiet' : ''}" data-i="${i}">${escapeText(one.label)}</button>`;
       body.innerHTML = `<h2>${escapeText(what.title)}</h2>${what.note ? `<p class="card-note">${escapeText(what.note)}</p>` : ''}${what.html || ''}`
-        + actions.map((one, i) => `<button type="button" class="card-act${one.quiet ? ' quiet' : ''}" data-i="${i}">${escapeText(one.label)}</button>`).join('');
+        + first.map(rowOf).join('')
+        + (more.length ? `<details class="card-more"><summary>更多</summary>${more.map((one, i) => rowOf(one, first.length + i)).join('')}</details>` : '');
       sheet.classList.remove('pulled');
       veil.hidden = false;
     }

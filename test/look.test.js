@@ -161,7 +161,7 @@ test('app: themes come as a list and as a stylesheet; one added to the data fold
   const t = await boot();
   try {
     const first = (await t.call('/api/themes')).body;
-    assert.equal(first.themes.length, 12);
+    assert.equal(first.themes.length, 13);
     assert.deepEqual(first.skipped, []);
     fs.mkdirSync(path.join(t.dataDir, 'themes', 'mine'), { recursive: true });
     fs.writeFileSync(path.join(t.dataDir, 'themes', 'mine', 'colors.toml'), 'background = "#101010"\nforeground = "#eeeeee"\naccent = "#ff8800"\n');

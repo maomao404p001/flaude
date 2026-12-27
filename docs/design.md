@@ -28,6 +28,10 @@ for Super**. Nothing is dragged; the layout is worked out from the order of the 
   to claude with the sentence as a base64 `image` content block ahead of the text (verified against
   claude 2.1.346 in a lean chat and a full conversation; the lean tool list needs nothing more).
   png/jpeg/gif/webp, 5 MB each, 8 a sentence, checked at the HTTP boundary by type and first bytes.
+  A sentence with pictures copied out of a tile (Ctrl+C) and pasted into another line takes its
+  pictures along: the copy puts the words in text/plain and the pictures as `/api/image` addresses in
+  text/html; the paste renumbers the marks after those already in the line and fetches each picture
+  back (`public/picclip.js`). A picture the server no longer has leaves only its mark.
   What a terminal conversation's file calls a user turn is often not the person's: tool results,
   notes, subagents, summaries after compaction, another session's message, a task notice, what a hook
   said. `typedText` (lib/sessions.js) drops them by the row's own marks and, for rows without any, by
@@ -222,7 +226,7 @@ it has not closed yet, is shown as its source; a formula KaTeX cannot read is sh
 
 HTTP (JSON, this machine only): `POST /api/new` { cwd? | work? } · `/api/handoff` { id, cwd } · `GET /api/projects` · `/api/open` { id } (a conversation
 or a session uuid) · `/api/close` { id } · `/api/send` { conv, text, quote?, source?, images? } ·
-`/api/stop` { conv } · `/api/fork` { id, text? } (with text: asked at once, no tile) · `/api/start` { text } (a new conversation with no tile) ·
+`/api/stop` { conv } · `/api/job` { id, act: take|end|veto, index? } (a piece of work handed over, lib/job.js; `/api/send` takes `job: true` to hand one over) · `/api/fork` { id, text? } (with text: asked at once, no tile) · `/api/start` { text } (a new conversation with no tile) ·
 `/api/watch` { id | '' } (the one chosen in the list) · `/api/rename` { id, name } · `/api/read` { id } ·
 `/api/layout` { space?, tiles, focus, full, visible } · `/api/space` { n } · `/api/move` { id, n } · `/api/mode` { n?, layout?, cols? } · `GET /api/list` · `GET /api/peek?id=` ·
 `GET /api/image?id=`.
@@ -1098,6 +1102,20 @@ When a turn is done, each run of its tool lines is hidden behind one quiet line 
   whole), a lone tool line, the person's own `!` command, and a picture Claude drew with Html.
 - **Cheap.** The plan is worked out from the items on each change and compared as a string; the page is only
   touched when what is folded changed.
+
+## When it was said (2026-12-21)
+
+As a chat shows it, on the desk and the phone alike (`public/stamp.js`, drawn by `public/view.js`).
+- **Every sentence of the person's** has its time beside it, small and dim. An item's id has always carried when
+  it was made, so older talks have theirs too; a talk opened from Claude Code's own record takes the time written
+  there. One whose time is not known shows none.
+- **An answer says when it was done only when the round took longer than a minute:** "14:35 · 做了 3 分鐘", as its
+  last line. One that came at once ended when its sentence was said. The server notes it as the round ends
+  (`lib/roundend.js`), so rounds from before this have none. The time a question stood open is left out: that was
+  the person's, not work. A round stopped at a tool has it on the line that says 已停下.
+- **A date stands where the day turns,** and on top of a talk that did not begin today.
+- **No times in between.** One every ten minutes was considered and dropped.
+- The words are drawn from an attribute, so copying or quoting a sentence does not take its time along.
 
 ## Edits as a real diff (2026-12-14)
 
@@ -2186,6 +2204,70 @@ its last exchange (the route the phone may read, /api/peek), and says so; one op
 **Not done.** A permission question was not seen in a browser (the scratch Claude asks none): its buttons are
 covered by the tests of the sums and the server's refusals only. No real phone; no on-screen keyboard measured.
 
+**Pictures** (2026-12-21, `public/phonepics.js`). ＋ beside the line chooses or takes a picture, or reads the
+clipboard outright (a phone's own paste menu often offers no picture to a line of text); a picture pasted into the
+line is taken too. They stand over the line, each with a ×, and go through `/api/send` as the desk's do, named
+[圖1] [圖2] after the words, so pictures alone are a sentence. One over 2048 px or 1.5 MB, or a HEIC, is drawn again
+as a JPEG at 2048 px on the phone. A failed send leaves words and pictures where they were. No other kind of file:
+that needs a route by which a phone writes to this computer's disk. Seen at 390 × 844 in Chrome with made pictures;
+the photo library, the camera and the clipboard of a real phone were not tried.
+
+**The list goes by time** (2026-12-21). It had the desk's trays, unread first and the longest waiting on top, so the
+conversation being talked in stood under answers half a day old. Now it is a chat app's: what something last happened
+in first, read or not (`movedAt`, kept apart from `unreadAt`: reading an answer does not send it down the list,
+and from `at`, which orders the desk's). A name is shown without what Flaude put around it (從「…」帶來, （做事：…）, ⑂, 交辦, [圖1]); the
+project stands beside the last words, unboxed, so a box means something is going on. All faces are round.
+
+**Work and chat told apart** (2026-12-21). They differed by one dim word. As on the desk, an open one now carries it: the
+project's name, a filled 做事 and what it is about, a tinted ground above and below, and a line that asks what to do
+there. A chat stays plain and says 聊天.
+
+**By project** (2026-12-21, `byProject`, `subjectOf`). One flat list by time did not say which project a row changes: the
+project was a dim word at the end, five rows were called by the name of the chat they were once carried from, and a
+coloured face on each said nothing. Now the project is the heading, the one last moved in first (the time order holds
+between projects and within one), and a row is called by the last thing he said in it, unless he named it himself. What
+Flaude says by itself (繼續做…) does not count; the work's goal stands in for it. Pinned ones stay over all.
+
+**Only what can be answered** (2026-12-21). A terminal's sessions were listed and could only be read: a row that opens
+on "look, do not touch" is worse than none. They are left out of the phone's list and its counts (the desk's Alt+U
+keeps them). Taking one over from the phone stays refused (lib/remote.js): it ends a process on the computer.
+
+**A yes as it is said** (2026-12-21). 要啦 靠杯 快點 and 做啊 were sent to the chat instead of carrying it to work, as
+the whole line had to be one listed word. Now the line is cut at spaces and marks, and each piece must be a yes, or a
+swear or a hurry around one; any other word in it (不要, 先, 但是, 嗎) sends the line to the chat.
+
+**Colours and the wallpaper** (2026-12-21, taken from maomao404p001's fork). The dot at the top right of the list opens
+the themes the desk has, each with its colours; the one picked is kept on this phone only (`flaude.phone.theme`), and
+跟著手機的深淺色 is still what it starts with. The theme's own drawing (public/wall.js) stands behind the list; a
+conversation, files and 更多 keep a plain ground to read on. A picture used as wallpaper on the desk is not shown.
+
+**The live line is kept up** (2026-12-21, public/phonelive.js). While Flaude starts again the tunnel answers 502, and a
+browser gives an event stream answered with an error up for good: what was then said from the phone was taken and worked
+on, and nothing showed. The page now opens the line anew by itself, and when it is looked at again after 5 s away.
+
+**Reading further up is left alone** (2026-12-21). The phone drew its thread whole again for every word that arrived
+and whenever the line is taken up again, and that put it back to the last 80 items: what he had scrolled up to went from
+under his eyes. Drawn again while he is not at the end, the thread now keeps every stretch already drawn (`keptFrom`,
+public/view.js) and the item at the top of the screen stays where it stood (`placeRead`, public/phonethread.js). What he
+opened or folded (a tool's result) stays so, and arriving words draw their own item only. At the end it follows as before. Tried in Chrome at 390 × 844 (test/phoneread.test.js), not on a real phone.
+
+**The desk's own moves, for a finger** (2026-12-21). 帶去做事 is a button again (public/offer.js, the desk's); it had been
+taken out for a sentence to answer with 要, which meant guessing the word. 要 still works. A name this machine does not
+know opens the list of projects; 開新的 stays the desk's, it makes a folder. While the hand-off is written the button says
+so and a second press does nothing; someone who went on to another conversation meanwhile is not pulled out of it.
+
+What is typed and not sent stays with its own conversation (words and quote, in the phone's storage; it used to go along
+into the next one opened). A sentence stands in the thread the moment it is sent (public/phoneout.js) until the desk's
+copy of it comes. One that did not go stays with why, 重送 and 拿回來改. Every try carries the same `key` in `/api/send`,
+kept on the item and, for the last 200, with the conversation (`taken`: the thread itself loses its oldest items); `submit` takes a key once, so an answer lost on the way back never makes a sentence said twice.
+No answer in 20 s (120 s with pictures) counts as not gone; a page loaded again shows what was on its way as not known,
+without its pictures.
+
+The list begins with 等你回: an open question, or a piece of work handed over that stopped for a word (`waitsForMe`); it is
+a category too. What Claude did is one line, 做了 N 步 (public/fold.js with `min: 1, going: true`: here the turn at work
+folds as well, all but the step it is at). 回到最下面 is there while the end is more than 240 px away. An open
+conversation has no tab bar. Tried in Chrome at 390 x 844 (test/phonetalk.test.js), not on a real phone.
+
 ## Notices on the phone: an empty knock (2026-12-15)
 
 A phone that turned notices on in 更多 gives its browser's push address (only Apple's, Google's, Mozilla's or
@@ -2244,3 +2326,41 @@ asked to push, deploy the way the project does it and look at the site. A projec
 
 **Not done.** No limit on how many run at once (six ticked are six conversations). Taking two that touch each other is
 tested with a stand-in Claude only. The phone shows the list without being able to tick it.
+
+**Who does what in a 健檢** (2026-12-26). One evening of about twenty checks spent a whole week of one account and went
+on to the next: every one ran on the best model, its agents too, and each account handed over to another.
+- The conversation (Fable, Opus once that is spent) thinks, decides, does the hard changes and reports. `scout`
+  (haiku) reads, searches and runs tests; `maker` (sonnet) makes a change already decided, one at a time
+  (`lib/hands.json`, given with `--agents`). What they read stays with them and is not reread on each turn.
+- An agent with no model of its own runs on sonnet there (`CLAUDE_CODE_SUBAGENT_MODEL`), not on the check's.
+  Seen with claude 2.1.358: a model in the agent's definition goes before it.
+- A check and its reviewer stay on the account the person chose. Spent, they wait for it, and one cut off goes on when
+  it is back. The person's own tiles still go on with the next account.
+- Not measured yet: how much less a check spends, and whether it finds as much.
+
+**The model on this machine** (Sift, 2026-12-26; `lib/sift.js`, `lib/localmodel.js`). While Ollama runs with a model that was
+tried, a work conversation gets a tool that looks through a long log for the lines that answer a question.
+- It is given 40 lines at a time and names line numbers only; Flaude puts the lines in from the file. Whole, a file of
+  about 5,000 tokens with a failed test in it was answered "none"; in pieces, 6 of 6 planted lines of 480 were found
+  with one too many (qwen3.5 9b, an 8 GB card, about a second a piece, most of a minute to load).
+- What it did not get to, or gave no usable answer for, is said with the line numbers. It is told to Claude as something
+  that can miss lines: "nothing found" is checked with Grep or the exit code.
+- Not a sub-agent: many steps in a row were not tried with it. Flaude never starts Ollama or downloads a model.
+- Files of the project's folder and the temp folder only, and none that hold secrets. One question at a time.
+
+**等你** (2026-12-26; `needOf`, `pressOf` in `public/preview.js`; docs/superpowers/specs/2026-12-26-one-waiting-list-design.md).
+What waits for the person stood under four names in three places, and 45 of the 46 the bar counted were 健檢.
+- One tray and one number for all of it; the bar says only what matters most now, the rest is in its tip.
+- One press on each row. 好 is not offered for a push, a deploy or a deletion: those are opened and read.
+- 健檢 with no tile count on their own page only, and lie with the closed ones in the list.
+
+**巡航** (2026-12-26; `lib/cruise.js`). Tiles whose work was over stayed open because they ended on a question.
+- A question mark does not tell: "done; shall I also…?" is over, "shall I start?" is not. A 做完 list all ticked, and a question
+  about something that cannot be undone, are told by rules; the rest is asked of haiku, which reads the last answer only
+  (five made-up endings: five right, about two seconds each). Unsure stays open.
+- Never touched: at work, asking, stopped by a limit or an error, looked at, with something typed in it, a 健檢.
+- Only the tile closes, and what it said is marked read. A piece of work handed over still waits under 等你: 巡航 takes nothing.
+- It had a summary tile of its own for a day; what it found now stands in the list, where the rest that waits is.
+- Opened again, a tile is not put away by itself a second time on the same answer. When haiku cannot be asked, the
+  switch waits half an hour.
+- Its questions are asked with `--no-session-persistence`, so none of them stands in the list.

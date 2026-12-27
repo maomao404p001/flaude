@@ -27,6 +27,16 @@
 .thread > .msg.user:first-child, #peek > .msg.user:first-child { margin-top: .6em; }
 .msg.user .quoted { display: block; margin-bottom: .35em; padding-left: 10px; border-left: 1px solid var(--faint); font-weight: 400; font-size: calc(13px * var(--z)); color: var(--dim); max-height: 4.9em; overflow: hidden; }
 .msg.user.queued, .msg.user.unsent { color: var(--dim); }
+/* When it was said (public/stamp.js): small, outside the block at its left foot. Drawn from an attribute, so a copy of the sentence has no time in it. */
+.sat { position: absolute; right: calc(100% + 8px); bottom: .3em; color: var(--dim); font-size: calc(11px * var(--z)); font-weight: 400; line-height: 1.6; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sat::before, .dat::before { content: attr(data-t); }
+.qwait .sat { display: none; }
+/* When a long answer was done and how long it took, as its last line. */
+.dat { margin: .2em 0 .6em; color: var(--dim); font-size: calc(11px * var(--z)); font-weight: 400; line-height: 1.6; font-variant-numeric: tabular-nums; }
+/* The date, where the day turns. */
+.dayrow { max-width: var(--measure); margin: 2.2em 0 1em; color: var(--dim); font-size: calc(12px * var(--z)); text-align: center; user-select: none; }
+.dayrow:first-child { margin-top: .6em; }
+.thread > .dayrow + .msg.user, #peek > .dayrow + .msg.user, .dayrow + .msg.act { margin-top: 0; }
 .msg.user.queued::after { content: "排隊中"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--faint); }
 .msg.user.unsent::after { content: "沒送出"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--red); }
 /* Said from a paired phone (lib/remote.js): a faint word over the sentence, so the desk knows it was not typed here. */
@@ -34,7 +44,7 @@
 .msg.user.cut::after { content: "這一輪被重新啟動打斷了"; margin-left: 12px; font-size: calc(12px * var(--z)); font-weight: 400; color: var(--yellow); }
 /* A sentence Flaude did itself as a kept action, with no turn (public/actcard.js): the sentence as it was said, then what was done. */
 .msg.act { margin: 2.2em 0 1.4em; }
-.msg.act .ac-said { width: fit-content; max-width: min(78%, 60ch); margin: 0 0 .7em auto; padding: .45em .95em; border-radius: 14px 14px 3px 14px; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--bg)); font-weight: 500; line-height: 1.7; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.act .ac-said { position: relative; width: fit-content; max-width: min(78%, 60ch); margin: 0 0 .7em auto; padding: .45em .95em; border-radius: 14px 14px 3px 14px; background: color-mix(in srgb, var(--tc, var(--accent)) 13%, var(--bg)); font-weight: 500; line-height: 1.7; color: var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.act .ac-did { display: flex; gap: .6em; align-items: baseline; }
 .msg.act .ac-did .tn { flex: none; color: var(--tc, var(--accent)); font-weight: 600; }
 .msg.act .ac-did .ts { min-width: 0; overflow-wrap: anywhere; }
@@ -430,6 +440,17 @@ pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
 .foldline.open::before { opacity: .25; }
 
 /* 還沒做的，挑幾件去做 (public/picks.js): the button under an answer, and the list to tick. */
+.dobar { margin: .2em 0 .6em; font-size: calc(12.5px * var(--z)); }
+.dobar .ac-key { padding: .25em 1em; border: 1px solid var(--ask); border-radius: 999px; background: color-mix(in srgb, var(--ask) 12%, transparent); color: var(--ask); font: inherit; font-weight: 600; cursor: pointer; }
+.dobar .ac-key:hover { background: color-mix(in srgb, var(--ask) 24%, transparent); }
+.qwait { flex: none; }
+.qwait .col { display: flex; flex-direction: column; gap: .35em; max-height: 22vh; overflow-y: auto; padding: .3em 0; }
+.qwait .msg.user { width: auto; max-width: none; margin: 0; padding: .3em .8em; border-radius: 8px; font-size: .9em; font-weight: 400; opacity: .85; }
+.qwait .msg.user.queued::after { content: none; }
+.qwait .msg.user .qmv { display: inline-flex; margin: 0 0 0 .8em; }
+.qmv { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; margin-top: .3em; font-size: .82em; font-weight: 400; white-space: normal; }
+.qmv button { padding: 0 .5em; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--mid); font: inherit; cursor: pointer; }
+.qmv button:hover { border-color: var(--tc, var(--accent)); color: var(--fg); }
 .trybar { margin: .2em 0 1.2em; font-size: calc(12.5px * var(--z)); }
 .trybar .ac-key { padding: .2em .8em; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: var(--mid); font: inherit; cursor: pointer; }
 .trybar .ac-key b { margin-left: .5em; color: var(--dim); font-weight: 400; }

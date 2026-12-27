@@ -62,6 +62,24 @@ test('leftover: while a command claude left running is still running, its proces
   assert.equal(await until(() => t.procs[0].closed), true, 'nothing runs any more: it is let go as before');
 });
 
+test('leftover: a heavy conversation is not relayed while a helper it started still runs: its report would go to the old session', async () => {
+  const t = setup({ idleMs: 100000 });
+  await t.ws.send('c-1', { text: '開五個助手' });
+  const heavy = (proc) => {
+    proc.opts.onRow({ type: 'system', subtype: 'init', session_id: UUID });
+    proc.opts.onRow({ type: 'assistant', message: { id: `m${Math.random()}`, content: [{ type: 'text', text: '開了' }], usage: { input_tokens: 300000 } } });
+    proc.opts.onRow({ type: 'result', is_error: false, result: '開了' });
+  };
+  t.tasks(t.procs[0], 1);
+  heavy(t.procs[0]);
+  await wait(50);
+  assert.deepEqual([t.procs.length, t.procs[0].sent, t.procs[0].closed], [1, ['開五個助手'], false], 'no baton asked for, nothing let go');
+  t.tasks(t.procs[0], 0);
+  await t.ws.send('c-1', { text: '好了嗎' });
+  heavy(t.procs[0]);
+  assert.equal(await until(() => t.procs[0].sent.length > 2), true, 'once nothing runs, the relay goes as before');
+});
+
 test('leftover: closing the tile does not let go of a process with a command still running either', async () => {
   const t = setup({ idleMs: 60000 });
   await t.ws.send('c-1', { text: '開預覽' });

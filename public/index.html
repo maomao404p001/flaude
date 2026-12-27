@@ -24,7 +24,7 @@
   <header id="bar">
     <div class="bg" id="bar-left"><nav id="spaces" aria-label="工作區"></nav></div>
     <div class="bg" id="bar-center"><time id="clock"></time><button type="button" id="day-lamp" class="bi" data-tip="day">今天</button><button type="button" id="behind" class="bi can" title="這一頁還是舊版。按一下或 Alt+R 換成新版，打到一半的字會留著" hidden>新版 · 按一下更新</button><button type="button" id="newer" class="bi can" hidden></button></div>
-    <div class="bg" id="bar-right"><button type="button" id="phone-mark" class="bi" title="有手機配對著（Alt+Shift+M）" aria-label="有手機配對著" hidden></button><span id="marks" aria-label="裝好的"></span><span id="limits" class="bi can" tabindex="0" role="button" aria-label="訂閱額度"></span><button type="button" id="inbox-lamp" class="bi" title="背景在跑的東西（Alt+Shift+U）" hidden></button><span id="models"></span><button type="button" id="type-mark" class="bi can" title="字體（Alt+Y）" aria-label="字體">Aa</button><span id="theme" class="bi can" title="配色（Alt+T）"></span></div>
+    <div class="bg" id="bar-right"><button type="button" id="phone-mark" class="bi" title="有手機配對著（Alt+Shift+M）" aria-label="有手機配對著" hidden></button><span id="marks" aria-label="裝好的"></span><span id="limits" class="bi can" tabindex="0" role="button" aria-label="訂閱額度"></span><button type="button" id="inbox-lamp" class="bi" title="背景在跑的東西（Alt+Shift+U）" hidden></button><span id="models"></span><button type="button" id="type-mark" class="bi can" title="字體（Alt+Y）" aria-label="字體">Aa</button><span id="theme" class="bi can" title="配色（Alt+T）"></span><button type="button" id="help-mark" class="bi can" title="說明：Flaude 能幫你什麼、全部按鍵（Alt+/）" aria-label="說明">?</button></div>
     <div id="bar-off" hidden></div>
   </header>
   <main id="desk">
@@ -169,6 +169,7 @@
     <div class="sheet" role="dialog" aria-label="訂閱額度" tabindex="-1">
       <span class="cap">訂閱額度</span>
       <div id="limits-body"></div>
+      <div id="accounts-body"></div>
       <span class="cap foot"><span><b>Esc</b> 關掉</span></span>
     </div>
   </div>
@@ -180,8 +181,8 @@
     </div>
   </div>
   <div id="help" class="veil" hidden>
-    <div class="sheet" role="dialog" aria-label="按鍵">
-      <span class="cap">按鍵</span>
+    <div class="sheet" role="dialog" aria-label="說明">
+      <span class="cap">說明</span>
       <div id="help-body"></div>
       <div id="help-about" class="dim"></div>
     </div>
@@ -216,6 +217,7 @@
   <script src="/inbox.js"></script>
   <script src="/reload.js"></script>
   <script src="/recall.js"></script>
+  <script src="/picclip.js"></script>
   <script src="/diff.js"></script>
   <script src="/asking.js"></script>
   <script src="/agents.js"></script>
@@ -229,6 +231,7 @@
   <script src="/outjson.js"></script>
   <script src="/toolout.js"></script>
   <script src="/live.js"></script>
+  <script src="/stamp.js"></script>
   <script src="/still.js"></script>
   <script src="/answer.js"></script>
   <script src="/fold.js"></script>
@@ -237,8 +240,12 @@
   <script src="/notify.js"></script>
   <script src="/actcard.js"></script>
   <script src="/picks.js"></script>
+  <script src="/handed.js"></script>
   <script src="/view.js"></script>
   <script src="/tilework.js"></script>
+  <script src="/nod.js"></script>
+  <script src="/jobbar.js"></script>
+  <script src="/route.js"></script>
   <script src="/blockedit.js"></script>
   <script src="/handcard.js"></script>
   <script src="/follow.js"></script>
@@ -258,7 +265,10 @@
   <script src="/tiles.js"></script>
   <script src="/sides.js"></script>
   <script src="/askabout.js"></script>
+  <script src="/checkface.js"></script>
   <script src="/listface.js"></script>
+  <script src="/harvestscreen.js"></script>
+  <script src="/articlewall.js"></script>
   <script src="/list.js"></script>
   <script src="/fmface.js"></script>
   <script src="/filesheet.js"></script>
@@ -272,6 +282,7 @@
   <script src="/tip.js"></script>
   <script src="/updates.js"></script>
   <script src="/limitbar.js"></script>
+  <script src="/accounts.js"></script>
   <script src="/reportface.js"></script>
   <script src="/reportsheet.js"></script>
   <script src="/help.js"></script>

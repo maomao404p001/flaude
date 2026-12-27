@@ -8,6 +8,7 @@ const { rowsFor, looksLikePath, keepAt } = require('../public/projects.js');
 const welcome = require('../public/welcome.js');
 const { actionOf, KEYS, KEY_GROUPS, HINTS, hintsFor } = require('../public/keys.js');
 const { createWorkspace } = require('../lib/workspace');
+const Job = require('../lib/job');
 const { createStore } = require('../lib/store');
 const { createOthers } = require('../lib/others');
 const { checkCarry } = require('../lib/http');
@@ -85,7 +86,7 @@ test('picker: nothing typed shows every project; typing narrows by name or folde
 
 test('welcome: each thing ticks off when it is done, and the list is gone for good once all are, or when dismissed', () => {
   const start = welcome.read('');
-  assert.deepEqual(welcome.STEPS.map((step) => step.id), ['say', 'tile', 'list', 'work', 'others', 'palette']);
+  assert.deepEqual(welcome.STEPS.map((step) => step.id), ['say', 'more', 'nod', 'work', 'list', 'others']);
   assert.equal(welcome.showing(start), true);
   const one = welcome.did(start, 'say');
   assert.deepEqual([one.done.say, start.done.say, welcome.showing(one)], [true, undefined, true]);
@@ -115,8 +116,8 @@ test('keys: Alt+G takes a chat to work; the sheet is grouped by what one wants t
   const withModels = hintsFor(['codex', 'agy']);
   assert.ok(withModels.some(([keys, does]) => keys === 'Alt+I' && does === '第二意見'));
   assert.deepEqual(withModels[withModels.length - 1], HINTS[HINTS.length - 1]);
-  // The foot is one row: the key takes the place of the layout's, it does not push the last one off the page.
-  assert.equal(withModels.length, HINTS.length);
+  // The foot names the few keys of every day (docs/superpowers/specs/2026-12-26-one-waiting-list-design.md).
+  assert.equal(withModels.length, HINTS.length + 1);
   assert.equal(withModels.some(([keys]) => keys === 'Alt+L'), false);
   assert.deepEqual(KEYS, KEY_GROUPS.flatMap((group) => group.rows));
   assert.ok(KEY_GROUPS.find((group) => group.title === '做事').rows.some((row) => row.keys === 'Alt+G'));
@@ -165,7 +166,7 @@ test('handoff: the chat is asked out of sight, a work tile opens in the project 
   assert.equal(work[0].text, `從聊天帶來 · 聊了 1 回合、行李 3 萬，只帶 ${HANDOFF.length} 字過來`);
   assert.ok(work[1].text.endsWith(HANDOFF));
   assert.deepEqual([t.procs[1].opts.cwd, t.procs[1].opts.lean], ['C:\\code\\shop', false]);
-  assert.ok(t.procs[1].sent[0].endsWith(HANDOFF));
+  assert.ok(t.procs[1].sent[0].includes(HANDOFF) && t.procs[1].sent[0].endsWith(Job.RULES), 'handed over whole (lib/job.js)');
   const chat = snap.items['c-h1'];
   assert.equal(chat.length, before + 1, 'what the chat wrote for the handoff is not shown in the chat');
   assert.deepEqual([chat[chat.length - 1].kind, chat[chat.length - 1].text], ['line', '已帶到 shop 做事']);

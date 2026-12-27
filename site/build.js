@@ -20,8 +20,8 @@ const ROOT = path.join(__dirname, '..');
 const REPO = 'https://github.com/Jeffrey0117/flaude';
 const COMMAND = 'npx github:Jeffrey0117/flaude';
 // What the workspace and a conversation are made of, and the request checks; the rest of lib/ needs a disk or a process.
-const CORE = ['baggage', 'limits', 'testrun', 'rows', 'subagents', 'pickers', 'shell', 'bang', 'queue', 'quota', 'handoff', 'chat', 'claude', 'asks', 'control', 'relay', 'store', 'http', 'conversation', 'others', 'tidy', 'fleet', 'leftover', 'answerkeep', 'tileplace', 'handcard', 'workspace', 'today', 'dayroutes', 'timeroutes'];
-const GLOBALS = { '../public/md.js': 'FlaudeMd', '../public/preview.js': 'FlaudePreview', '../public/spaces.js': 'FlaudeSpaces', '../public/unread.js': 'FlaudeUnread', '../public/day.js': 'FlaudeDay', '../public/offer': 'FlaudeOffer' };
+const CORE = ['baggage', 'limits', 'testrun', 'rows', 'subagents', 'pickers', 'shell', 'bang', 'queue', 'quota', 'handoff', 'chat', 'claude', 'asks', 'control', 'relay', 'store', 'http', 'onward', 'job', 'roundend', 'conversation', 'others', 'tidy', 'fleet', 'leftover', 'answerkeep', 'tileplace', 'handcard', 'workspace', 'today', 'dayroutes', 'timeroutes'];
+const GLOBALS = { '../public/md.js': 'FlaudeMd', '../public/preview.js': 'FlaudePreview', '../public/spaces.js': 'FlaudeSpaces', '../public/unread.js': 'FlaudeUnread', '../public/day.js': 'FlaudeDay', '../public/live.js': 'FlaudeLive', '../public/offer': 'FlaudeOffer', '../public/checkface.js': 'FlaudeCheckFace' };
 
 /** lib/ as one script: each module keeps its own require, answered by the bundle, the page's globals or the shims. */
 function bundleCore() {

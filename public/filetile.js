@@ -322,6 +322,7 @@
       el.style.height = `${rect.h}px`;
       el.classList.toggle('small', rect.w < SMALL);
       el.classList.toggle('off', Boolean(rect.off));
+      el.classList.toggle('part', Boolean(rect.part));
     }
 
     const api = {

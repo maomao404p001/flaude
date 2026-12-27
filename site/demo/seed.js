@@ -98,6 +98,9 @@ server.on('error', (err) => {
     outcome: '**結果還沒拿到，做到一半：通知頁已經會即時更新，還沒上線。**\n\n- 做完的：/events 端點、頁面接上、斷線會重連。\n- 還沒做：上線前的測試。\n\n要我現在跑測試然後上線嗎？',
     choice: '**我的建議：拿掉密碼，只留 email 連結。**\n\n- 只留連結：少一個會忘的東西；代價是每次登入要開信箱。\n- 兩個都留：最不得罪人；代價是兩套都要顧。\n\n決定由你下。',
     tools: { killed: '已終止 PID 18244', math: '公式' },
+    // 把每一頁做完: the answer says what comes next and stops; Flaude says 繼續 by itself (lib/onward.js).
+    pages: '**第 1 頁好了**：首頁的標題和按鈕都換成新的字。\n\n下一頁是第 2 頁，價格頁。',
+    pagesDone: '**第 2 頁也好了**：價格頁的三個方案對齊了。兩頁都做完。',
   };
 
   const EN = {
@@ -273,6 +276,8 @@ $$
         if (sentence.includes('請寫一段現況') || sentence.includes('帶回原本那場做事的對話')) return { text: t.handoff, wait: 900 };
         if (sentence.startsWith('（從聊天')) return { text: t.work, wait: 500 };
         if (sentence.includes(t.tools.math) || sentence.includes('公式')) return { text: MATH, wait: 900 };
+        if (t.pages && sentence.includes('每一頁')) return { text: t.pages, wait: 500 };
+        if (t.pages && sentence.startsWith('繼續')) return { text: t.pagesDone, wait: 500 };
         return { text: t.streamed, wait: 400 };
       },
     };

@@ -566,3 +566,50 @@ test('trywork: a card of something not online yet does not fall off; stopped wit
   assert.ok(await until(() => { try { return card().states[0].live === 'no'; } catch { return false; } }));
   t.ws.shutdown();
 });
+
+test('trywork: Enter sends an idea with what was said, without the tools; Ctrl+Enter sends the sentence alone', async () => {
+  const t = await setup();
+  await t.ws.send(t.id, { text: '先做別的' });
+  const routed = await t.trywork.idea(t.id, { text: '首頁加深色模式', withTalk: true });
+  assert.equal(routed.ok, true, routed.error);
+  const told = JSON.stringify(t.procs[1].sent[0]);
+  assert.match(told, /說過的話/);
+  assert.match(told, /看看還缺什麼/);
+  assert.match(told, /缺兩件。要做嗎？/);
+  assert.equal(t.ws.items(t.id).find((one) => one.id === routed.item).routed, true);
+  const plain = await t.trywork.idea(t.id, { text: '改標題' });
+  assert.ok(!JSON.stringify(t.procs[2].sent[0]).includes('說過的話'));
+  assert.equal(t.ws.items(t.id).find((one) => one.id === plain.item).routed, undefined);
+});
+
+test('trywork: a sentence waiting its turn moves to a copy, and leaves the tile; one already heard cannot', async () => {
+  const t = await setup();
+  await t.ws.send(t.id, { text: '先做別的' });
+  await t.ws.send(t.id, { text: '首頁加深色模式' });
+  const waiting = t.ws.items(t.id).find((one) => one.kind === 'user' && one.queued);
+  const moved = await t.trywork.move(t.id, waiting.id);
+  assert.equal(moved.ok, true, moved.error);
+  assert.ok(!t.ws.items(t.id).some((one) => one.id === waiting.id), 'it is no longer in the tile');
+  assert.match(JSON.stringify(t.procs[1].sent[0]), /首頁加深色模式/);
+  t.reply(t.procs[0], '別的做好了');
+  assert.ok(!JSON.stringify(t.procs[0].sent).includes('首頁加深色模式'), 'the tile never hears it');
+  const heard = t.ws.items(t.id).find((one) => one.kind === 'user' && one.text === '先做別的');
+  assert.equal((await t.trywork.move(t.id, heard.id)).missing, true);
+});
+
+test('trywork: a copy Enter sent off goes back to wait its turn in the tile; a Ctrl+Enter one does not', async () => {
+  const t = await setup();
+  await t.ws.send(t.id, { text: '先做別的' });
+  const long = `首頁加深色模式${'細節'.repeat(1500)}`;
+  const routed = await t.trywork.idea(t.id, { text: long, images: [{ type: 'image/png', data: 'AAAA' }], withTalk: true });
+  // The stand-in for claude does not stop when asked: its round ends by itself first.
+  t.reply(t.procs[1], '開始了');
+  const back = await t.trywork.back(t.id, routed.item);
+  assert.equal(back.ok, true, back.error);
+  assert.equal(t.ws.items(t.id).find((one) => one.id === routed.item).states[0].s, 'dropped');
+  const again = t.ws.items(t.id).find((one) => one.kind === 'user' && one.queued);
+  assert.equal(again.text, long, 'the whole sentence, not the card\'s beginning');
+  assert.equal((again.images || []).length, 1, 'with its picture');
+  const plain = await t.trywork.idea(t.id, { text: '改標題' });
+  assert.equal((await t.trywork.back(t.id, plain.item)).missing, true);
+});

@@ -159,6 +159,24 @@ test('unread: a hidden page reads nothing; marking and saying the next thing bot
   assert.equal(t.ws.snapshot().convs['c-1'].unreadAt, 0);
 });
 
+test('when a conversation last moved is kept: reading its answer, or having seen it end, does not take it back', async () => {
+  const t = setup();
+  const row = () => t.ws.snapshot().convs['c-1'];
+  t.ws.setLayout({ tiles: ['c-1'], focus: 'c-1', full: false, visible: false });
+  await t.ws.send('c-1', { text: '一' });
+  t.claude.reply(t.claude.procs[0], 'a');
+  const came = row().unreadAt;
+  t.ws.markRead('c-1');
+  assert.equal(row().unreadAt, 0);
+  assert.equal(row().movedAt, came, 'read, and still where its answer put it');
+  assert.ok(row().at < came, 'the order at the desk is as it was');
+  t.ws.setLayout({ tiles: ['c-1'], focus: 'c-1', full: false, visible: true });
+  await t.ws.send('c-1', { text: '二' });
+  t.claude.reply(t.claude.procs[0], 'b');
+  assert.equal(row().unreadAt, 0);
+  assert.ok(row().movedAt > row().at, 'an answer seen to end moved it too');
+});
+
 test('a restart brings back the tiles, their order, the focus, the names and what is unread', async () => {
   const first = setup();
   first.ws.newTile({ cwd: os.tmpdir() });
@@ -215,6 +233,8 @@ test('fork: a new conversation that begins with all of the first, started with -
   const snap = t.ws.snapshot();
   assert.deepEqual(snap.tiles, ['c-1', forked.id]);
   assert.equal(snap.convs[forked.id].name, '原本的 ⑂');
+  const again = await t.ws.fork(forked.id);
+  assert.equal(t.ws.snapshot().convs[again.id].name, '原本的 ⑂', 'a fork of a fork is marked once');
   assert.deepEqual(snap.items[forked.id].map((it) => it.text), ['原本的', '原本的答案']);
   await t.ws.send(forked.id, { text: '走另一條路' });
   const proc = t.claude.procs[1];

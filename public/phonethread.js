@@ -6,17 +6,25 @@
 (function (root) {
   const Face = root.FlaudePhoneFace;
   const A = root.FlaudeAsking;
+  const Out = root.FlaudePhoneOut;
   const { createList } = root.FlaudeView;
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const BLOCK = 'p, pre, li, blockquote, table, h1, h2, h3, h4, .msg.user';
+  // 帶去做事. 開新的 beside it makes a folder, which only the desk may (public/phone.css hides it).
+  const OFFER = '.offer:not(.rep):not(.new)';
+  // Scrolled up by more than this, the way back to the end is offered.
+  const AWAY_PX = 240;
   const LINE_PX = 26;
   const LINE_PAD = 28;
   // How often a conversation running in a terminal is read again while it is open here.
   const TERM_LOOK_MS = 4000;
+  // And this soon after something was typed into it from here.
+  const TERM_SAID_MS = 1500;
 
   /**
    * @param {Document} doc
-   * @param {{get:Function, post:Function, card:object, onNotice:(text:string)=>void, rowOf:(id:string)=>object|null}} deps
+   * @param {{get:Function, post:Function, card:object, onNotice:(text:string)=>void, rowOf:(id:string)=>object|null, carry:(id:string, name:string, where?:object)=>Promise<void>}} deps
+   *   carry: a chat's conclusion taken to work; done when the work is there, or it did not go
    */
   function create(doc, { get, post, card, onNotice, rowOf, carry = () => {} }) {
     const $ = (id) => doc.getElementById(id);
@@ -28,33 +36,155 @@
     let quote = '';
     let answering = { askId: '', state: null };
     let sending = false;
-    // Pictures and files going with the next sentence: a picture as the desk pastes one, a file kept on the desk.
-    let atts = [];
-    const MAX_ATTS = 8;
-    const PIC_SIDE = 2048;
-    const FILE_MAX = 25 * 1024 * 1024;
-    const list = createList(thread, { scroller: $('thread-scroll'), askState: (ask) => (ask.askId === answering.askId ? answering.state : null) });
+    // The chats whose conclusion is being taken to work now: the hand-off is written first, which takes a while.
+    let carrying = [];
+    const list = createList(thread, { scroller: $('thread-scroll'), onMore: () => { drawSteps(true); foldAgain(); }, askState: (ask) => (ask.askId === answering.askId ? answering.state : null) });
+
+    // The tools it used are one line, 做了 N 步, opened by a tap; while it works, the step it is at stands under it.
+    const steps = root.FlaudeFold.createFolds(thread, { min: 1, going: true, words: (fold) => `做了 ${fold.steps} 步` });
+    const drawSteps = (force) => steps.apply(items, isBusy(), force);
+
+    const pics = root.FlaudePhonePics.create(doc, { card, onNotice, line });
+
+    const store = Out.createStore(root.localStorage);
+    const drafts = Out.createDrafts(store);
+    const out = Out.createOut({ store, onChange: onOut, onDone: pics.release,
+      send: deliver });
+    const shotsOf = (one) => one.pics.filter((pic) => !pic.name);
+    // Where the desk kept a file, by its number: a sentence sent again does not send its files again.
+    const kept = new Map();
+    async function keepOnDesk(pic) {
+      if (!kept.has(pic.n)) kept.set(pic.n, (await post('/api/upload', { name: pic.name || `photo.${pic.type.split('/').pop()}`, data: pic.data })).path);
+      return kept.get(pic.n);
+    }
+
+    /**
+     * One sentence to the desk. A file is kept there and named by its path for Claude to read; so is a picture going
+     * into a terminal, where the words are typed in (lib/termsay.js) with their quote in front.
+     */
+    async function deliver(one) {
+      const term = Face.inTerminal(rowOf(one.conv));
+      const paths = [];
+      for (const pic of one.pics.filter((other) => term || other.name)) paths.push(`附檔：${await keepOnDesk(pic)}`);
+      const shots = term ? [] : shotsOf(one);
+      const text = [Face.withMarks(one.text, shots.length)].concat(paths).filter(Boolean).join('\n');
+      if (!term) return post('/api/send', { conv: one.conv, text, typed: true, key: one.key, ...(one.quote ? { quote: one.quote } : {}), ...Face.picsBody(shots) });
+      await post('/api/termsay', { id: one.conv, text: quoted(one.quote) + text });
+      setTimeout(refresh, TERM_SAID_MS);
+      return {};
+    }
+    const quoted = (words) => (words ? `${words.split('\n').map((text) => `> ${text}`).join('\n')}\n\n` : '');
 
     const row = () => rowOf(id);
-    const nearEnd = () => { const el = $('thread-scroll'); return el.scrollHeight - el.scrollTop - el.clientHeight < 80; };
+    const isBusy = () => Boolean(row() && row().mode && row().mode !== 'idle');
+    const below = () => { const el = $('thread-scroll'); return el.scrollHeight - el.scrollTop - el.clientHeight; };
+    const nearEnd = () => below() < 80;
+    /** 回到最下面 is there while the end is out of sight. */
+    const drawEnd = () => { $('to-end').hidden = below() < AWAY_PX; };
+
+    const nodesInSight = () => Array.from(thread.children).filter((one) => one.dataset.id && one.offsetHeight > 0);
+    /**
+     * The items from the top of the screen on and where they stand, so a thread drawn again can be put back under the
+     * reader's eyes: by the first of them that is not folded away meanwhile.
+     */
+    function placeRead() {
+      const top = $('thread-scroll').getBoundingClientRect().top;
+      const seen = nodesInSight().map((one) => ({ id: one.dataset.id, box: one.getBoundingClientRect() }));
+      const from = seen.findIndex((one) => one.box.bottom > top);
+      return from === -1 ? [] : seen.slice(from).map((one) => ({ id: one.id, at: one.box.top }));
+    }
+    function backTo(places) {
+      const byId = new Map(nodesInSight().map((one) => [one.dataset.id, one]));
+      const place = places.find((one) => byId.has(one.id));
+      if (place) $('thread-scroll').scrollTop += byId.get(place.id).getBoundingClientRect().top - place.at;
+    }
+
+    const toolsOf = (node) => Array.from(node.querySelectorAll('details'));
+    /** What he opened or folded himself (a tool's result, a helper's steps), by item and by its place in it. */
+    let folds = [];
+    function onFold(summary) {
+      const one = summary.parentElement;
+      const holder = summary.closest('[data-id]');
+      if (!holder || one.tagName !== 'DETAILS') return;
+      const mine = { id: holder.dataset.id, n: toolsOf(holder).indexOf(one), open: !one.open };
+      folds = folds.filter((other) => other.id !== mine.id || other.n !== mine.n).concat(mine);
+    }
+    function foldAgain() {
+      if (!folds.length) return;
+      const byId = new Map(Array.from(thread.children).map((node) => [node.dataset.id, node]));
+      folds.forEach(({ id: item, n, open: was }) => { const one = byId.has(item) ? toolsOf(byId.get(item))[n] : null; if (one) one.open = was; });
+    }
+    const toEnd = () => { $('thread-scroll').scrollTop = $('thread-scroll').scrollHeight; };
+
+    /** 帶去做事 under a chat's answer, the desk's own button (public/offer.js): the latest answer's can be pressed. */
+    function drawOffers() {
+      const live = root.FlaudeOffer.liveOffer(items, row());
+      root.FlaudeOffer.markOffers(thread, live ? live.id : '', null);
+      const going = carrying.find((one) => one.at === id);
+      const button = going ? Array.from(thread.querySelectorAll(OFFER)).pop() : null;
+      if (!button) return;
+      button.disabled = true;
+      button.classList.add('going');
+      button.querySelector('.ow').textContent = going.name ? `正在帶去 ${going.name}…` : '正在帶過去…';
+    }
+
+    /** @param {string} at the chat  @param {string} name the project, '' to pick one  @param {{cwd:string}} [where] the one picked */
+    async function takeToWork(at, name, where) {
+      if (carrying.some((one) => one.at === at)) return;
+      carrying = carrying.concat({ at, name });
+      drawOffers();
+      await carry(at, name, where);
+      carrying = carrying.filter((one) => one.at !== at);
+      // Drawn from the start: its words may still say it is on its way.
+      if (id === at) draw(nearEnd());
+    }
+
+    /** The sentences on their way, under the thread, drawn as the desk's own copy of them will be. */
+    function outHtml(one) {
+      const files = one.pics.filter((pic) => pic.name).map((pic) => `附檔：${pic.name}`);
+      const shots = shotsOf(one).map((pic, i) => `<img alt="圖${i + 1}" src="${pic.url}">`).join('');
+      const words = root.FlaudeView.describe({ kind: 'user', text: quoted(one.quote) + [Face.withMarks(one.text, shotsOf(one).length)].concat(files).filter(Boolean).join('\n') }).html;
+      const lost = one.lost ? `（原本的 ${one.lost} 個圖片或檔案不在了，重送只帶字）` : '';
+      const why = one.state === 'failed' ? `<div class="out-why"><p>沒送出：${escapeText(one.why)}${lost}</p><button type="button" data-again="${one.key}">重送</button><button type="button" class="quiet" data-back="${one.key}">拿回來改</button></div>` : '';
+      return `<div class="msg user out ${one.state}">${words}${shots ? `<span class="shots">${shots}</span>` : ''}</div>${why}`;
+    }
+    function drawOut() { $('outbox').innerHTML = out.of(id).map(outHtml).join(''); }
+    function onOut(conv, failed) {
+      const looking = conv === id && !$('view-thread').hidden;
+      if (conv === id) { const follow = nearEnd(); drawOut(); if (follow) toEnd(); }
+      if (failed && !looking) onNotice(`「${Face.subjectOf(rowOf(conv)) || '對話'}」有一句沒送出，點進去重送`);
+    }
+
+    /** The line's words, and what is kept of them for when this conversation is opened again. */
+    function setLine(text) { line.value = text; drafts.set(id, { text }); fit(); }
+    function setQuote(text) { quote = text; drafts.set(id, { quote }); drawBar(); }
 
     function draw(follow) {
-      list.drawAll(items, 0);
+      const place = follow ? null : placeRead();
+      list.drawAll(items, 0, { keep: !follow });
+      drawSteps(true);
+      list.fill();
+      foldAgain();
       // The desk's "always" choice is not offered here (the server refuses it from a phone anyway).
       const open = A.openAsk(items);
       if (open && open.form === 'permit' && open.always) thread.querySelectorAll('.ask.open button[data-pick="2"]').forEach((button) => button.closest('li').remove());
       $('thread-cut').hidden = !partial;
-      // 帶去做事 is no button here: the chat asks, and a 要 typed back carries it over by itself.
-      const live = root.FlaudeOffer.liveOffer(items, row());
-      thread.querySelectorAll('.offerp').forEach((one) => { if (!one.querySelector('.rep')) one.remove(); });
-      if (live) {
-        const holder = thread.querySelector(`[data-id="${CSS.escape(String(live.id))}"]`);
-        const where = live.name ? ` ${escapeText(live.name)} ` : '專案';
-        if (holder) holder.insertAdjacentHTML('beforeend', `<p class="carry-ask">要帶去${where}做事嗎？回「要」就自動開好，直接跳過去。</p>`);
-      }
+      drawOffers();
+      drawOut();
       drawBar();
       // Again after the frame: the view finishes some blocks (code, diffs) only once they are on the page.
-      if (follow) { const end = () => { $('thread-scroll').scrollTop = $('thread-scroll').scrollHeight; }; end(); root.requestAnimationFrame(end); }
+      if (follow) { toEnd(); root.requestAnimationFrame(toEnd); }
+      else backTo(place);
+      drawEnd();
+    }
+
+    /** Over the thread, as in the list: work's project first, what it is about under it. Work has a ground of its own above and below. */
+    function drawHead(r) {
+      const kind = Face.kindOf(r);
+      const about = r ? Face.subjectOf(r) : '';
+      $('thread-name').textContent = kind.work ? kind.place : about;
+      $('thread-kind').innerHTML = kind.work ? `<b>${kind.word}</b> ${escapeText(about)}` : kind.word;
+      $('view-thread').classList.toggle('work', kind.work);
     }
 
     /** Under the thread: the open question's buttons, the quote going along, stop while it works. */
@@ -65,17 +195,17 @@
       $('ask-bar').hidden = choices.length === 0;
       $('quote-chip').hidden = !quote;
       $('quote-text').textContent = quote;
-      const busy = Boolean(row()) && row().mode && row().mode !== 'idle';
-      $('stop').hidden = !busy;
+      const busy = isBusy();
       const can = Face.canSay(row());
       $('composer').hidden = !can;
+      // The stop button takes width from the line: what is typed there wraps anew.
+      if ($('stop').hidden === busy) { $('stop').hidden = !busy; fit(); }
       $('read-only').hidden = can || !id;
       const app = row() && row().app;
       $('read-only').innerHTML = app
         ? `這一場是 Claude App 開的，在那邊回。 <a class="to-app" href="${escapeText(app)}">到 Claude App 回覆 →</a>`
-        : '這一場開在終端機裡，手機上只能看。';
-      const live = !open && root.FlaudeOffer.liveOffer(items, row());
-      line.placeholder = open ? A.askHint(open).replace(/Enter/g, '送出') : live ? '回「要」就帶去做事' : '說點什麼';
+        : '這一場沒有開著，手機上只能看。';
+      line.placeholder = open ? A.askHint(open).replace(/Enter/g, '送出') : Face.kindOf(row()).hint;
     }
 
     /** A conversation in a terminal sends nothing here as it goes: its record is read again, now and then. */
@@ -88,6 +218,7 @@
         if (JSON.stringify(got.items) === JSON.stringify(items)) return;
         const follow = nearEnd();
         items = got.items;
+        out.settle(at, items, true);
         draw(follow);
       } catch { /* the next look tries again */ }
     }
@@ -95,21 +226,26 @@
 
     async function open(next) {
       id = next;
-      quote = '';
-      dropAtts();
+      pics.show(id);
+      const draft = drafts.get(id);
+      quote = draft.quote;
+      line.value = draft.text;
       answering = { askId: '', state: null };
       items = [];
+      folds = [];
       partial = false;
+      fit();
       draw(true);
       const r = row();
-      $('thread-name').textContent = r ? r.name : '';
+      drawHead(r);
       const kept = root.FlaudePhone && root.FlaudePhone.itemsOf(id);
-      if (kept) { items = kept; draw(true); } else {
+      if (kept) { items = kept; out.settle(id, items, true); draw(true); } else {
         try {
           const got = await get(`/api/peek?id=${encodeURIComponent(id)}`);
           if (id !== next) return;
           items = got.items || [];
           partial = true;
+          out.settle(id, items, true);
           draw(true);
         } catch (err) { onNotice(err.message); }
       }
@@ -123,12 +259,15 @@
       line.classList.toggle('scrolls', size.scrolls);
     }
 
+    /** @returns {Promise<boolean>} whether the answer went */
     async function answer(send) {
       const open = A.openAsk(items);
-      if (!open || sending) return;
+      if (!open || sending) return false;
       sending = true;
-      try { await post('/api/answer', { conv: id, ask: open.askId, ...send }); onNotice(''); } catch (err) { onNotice(err.message); }
+      let went = true;
+      try { await post('/api/answer', { conv: id, ask: open.askId, ...send }); onNotice(''); } catch (err) { went = false; onNotice(err.message); }
       sending = false;
+      return went;
     }
 
     /** The send button, or Enter on a keyboard that has one. With a question open, the words answer it. */
@@ -137,41 +276,41 @@
       const open = A.openAsk(items);
       if (open && text) {
         const step = A.askStep(open, answering.askId === open.askId ? answering.state : A.startState(open), { key: 'Enter', typed: text });
-        if (step.send) { line.value = ''; fit(); await answer(step.send); return; }
-      }
-      if (!text && !quote && !atts.length) return;
-      if (sending) return;
-      if (atts.some((one) => one.loading)) { onNotice('圖片還在處理，等一下再送'); return; }
-      const live = !open && !quote && !atts.length && Face.saysYes(text) && root.FlaudeOffer.liveOffer(items, row());
-      if (live) { line.value = ''; fit(); carry(id, live.name); return; }
-      sending = true;
-      try {
-        const term = Face.inTerminal(row());
-        // Pictures go along as the desk's pasted ones ([圖1]…); files, and every picture into a terminal, are kept
-        // on the desk first and named by their path for Claude to read there.
-        const pics = term ? [] : atts.filter((one) => one.pic);
-        const kept = [];
-        for (const one of atts.filter((att) => !pics.includes(att))) {
-          if (atts.length > 1) onNotice(`正在傳 ${one.name}…`);
-          kept.push((await post('/api/upload', { name: one.name, data: one.data })).path);
+        if (step.send) {
+          const typed = line.value;
+          const at = id;
+          setLine('');
+          const went = await answer(step.send);
+          // Not sent: the words are put back where they were written, and why stays on the screen.
+          if (!went && !drafts.get(at).text) { if (at === id) setLine(typed); else drafts.set(at, { text: typed }); }
+          // An answer is words only: the pictures wait for the next sentence, and that is said.
+          if (went && pics.count()) onNotice('回答只帶字，圖和檔案還留著，下一句再送');
+          return;
         }
-        const marks = pics.map((one, i) => `[圖${i + 1}]`).join(' ');
-        const files = kept.map((where) => `附檔：${where}`).join('\n');
-        const said = [text, marks, files].filter(Boolean).join('\n') || (pics.length ? '看這張圖' : '');
-        if (term) {
-          // Into the terminal it runs in, as typed there; a quote goes along in front of the words.
-          const words = quote ? `${quote.split('\n').map((l) => `> ${l}`).join('\n')}\n\n${said}` : said;
-          await post('/api/termsay', { id, text: words });
-          setTimeout(refresh, 1500);
-        } else await post('/api/send', { conv: id, text: said, typed: true, ...(quote ? { quote } : {}), ...(pics.length ? { images: pics.map((one) => ({ type: one.type, data: one.data })) } : {}) });
-        onNotice('');
-        line.value = '';
-        quote = '';
-        dropAtts();
-        fit();
-        drawBar();
-      } catch (err) { onNotice(err.message); }
-      sending = false;
+      }
+      if (!text && !quote && !pics.count()) return;
+      if (pics.reading()) { onNotice('還在處理圖片或檔案，等一下再送'); return; }
+      const live = !open && !quote && !pics.count() && Face.saysYes(text) && root.FlaudeOffer.liveOffer(items, row());
+      if (live) { setLine(''); takeToWork(id, live.name); return; }
+      const said = { conv: id, text, quote, pics: pics.take() };
+      setLine('');
+      setQuote('');
+      out.add(said);
+      toEnd();
+    }
+
+    /** 重送 and 拿回來改 under a sentence that did not go. */
+    function onOutPress(event) {
+      const button = event.target.closest('button');
+      if (!button) return;
+      if (button.dataset.again) { out.again(button.dataset.again); return; }
+      if (line.value.trim() || quote || pics.count()) { onNotice('輸入框裡還有字，先送出或清掉再拿回來'); return; }
+      const one = out.takeBack(button.dataset.back);
+      if (!one) return;
+      pics.putBack(one.pics);
+      setLine(one.text);
+      setQuote(one.quote);
+      line.focus();
     }
 
     function pick(n) {
@@ -192,87 +331,66 @@
       const text = block.innerText.trim();
       if (!text) return;
       const copy = { label: '複製', run: () => navigator.clipboard.writeText(text).then(() => onNotice('複製了'), () => onNotice('這個瀏覽器不讓網頁複製')) };
-      const ask = { label: '問這一段', run: () => { quote = text.slice(0, 20000); drawBar(); line.focus(); } };
+      const ask = { label: '問這一段', run: () => { setQuote(text.slice(0, 20000)); line.focus(); } };
       card.open({ title: '這一段', note: text.length > 140 ? `${text.slice(0, 140)}…` : text, actions: Face.canSay(row()) ? [ask, copy] : [copy] });
     }
 
     // ----- what comes from the server -----
-    function onItems(conv, next) { if (conv === id) { const follow = partial || items.length === 0 || nearEnd(); items = next; partial = false; draw(follow); } }
-    function onItem(conv, item) { if (conv === id) { const follow = nearEnd(); items = Face.withItem(items, item); draw(follow); } }
-    function onDelta(conv, itemId, text) { if (conv === id) { const follow = nearEnd(); items = Face.withDelta(items, itemId, text); draw(follow); } }
-    function onConv(summary) { if (summary && summary.id === id) { $('thread-name').textContent = summary.name; drawBar(); } }
-
-    /** A picture made small enough to send (a phone photo is several MB): its longest side at most PIC_SIDE, as JPEG. */
-    function shrink(file) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = () => {
-          const scale = Math.min(1, PIC_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
-          const canvas = doc.createElement('canvas');
-          canvas.width = Math.round(img.naturalWidth * scale);
-          canvas.height = Math.round(img.naturalHeight * scale);
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          URL.revokeObjectURL(url);
-          resolve(canvas.toDataURL('image/jpeg', 0.85).split(',')[1]);
-        };
-        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這張圖打不開')); };
-        img.src = url;
-      });
+    function onItems(conv, next) { out.settle(conv, next, true); if (conv === id) { const follow = partial || items.length === 0 || nearEnd(); items = next; partial = false; draw(follow); } }
+    function onItem(conv, item) { out.settle(conv, [item]); if (conv === id) { const follow = nearEnd(); items = Face.withItem(items, item); draw(follow); } }
+    /** Words arriving touch their own item only: a long thread is not drawn again for each of them. */
+    function onDelta(conv, itemId, text) {
+      if (conv !== id) return;
+      const follow = nearEnd();
+      items = Face.withDelta(items, itemId, text);
+      const item = items.find((one) => one.id === itemId);
+      if (!item) return;
+      list.draw(item, 0);
+      drawOffers();
+      if (follow) toEnd();
+      drawEnd();
     }
-    const asBase64 = (file) => new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
-      reader.onerror = () => reject(new Error('讀不到這個檔案'));
-      reader.readAsDataURL(file);
-    });
-
-    function drawAtts() {
-      $('att-chips').hidden = atts.length === 0;
-      $('att-chips').innerHTML = atts.map((one, n) => `<span class="att${one.pic ? ' pic' : ''}">`
-        + (one.pic ? `<img src="${one.url}" alt="">` : `<i>📄</i><b>${escapeText(one.name)}</b>`)
-        + `${one.loading ? '<em>…</em>' : ''}<button type="button" data-drop="${n}" aria-label="不傳這個">×</button></span>`).join('');
+    function onConv(summary) {
+      if (!summary || summary.id !== id) return;
+      const follow = nearEnd();
+      const place = follow ? [] : placeRead();
+      drawHead(summary);
+      drawBar();
+      drawOffers();
+      drawSteps(false);
+      if (follow) toEnd(); else backTo(place);
     }
-    function dropAtts() { atts.forEach((one) => one.url && URL.revokeObjectURL(one.url)); atts = []; drawAtts(); }
-
-    async function addFiles(files) {
-      for (const file of files) {
-        if (atts.length >= MAX_ATTS) { onNotice(`一次最多 ${MAX_ATTS} 個`); break; }
-        if (file.size > FILE_MAX) { onNotice(`${file.name} 太大（最多 25 MB）`); continue; }
-        const pic = /^image\/(png|jpe?g|gif|webp|heic|heif)$/i.test(file.type);
-        const one = { pic, name: file.name || (pic ? 'photo.jpg' : 'file'), type: pic ? 'image/jpeg' : file.type, data: '', url: pic ? URL.createObjectURL(file) : '', loading: true };
-        atts = atts.concat(one);
-        drawAtts();
-        try {
-          // A GIF keeps its frames; every other picture is sent as a smaller JPEG.
-          if (pic && file.type === 'image/gif' && file.size < 5 * 1024 * 1024) { one.type = 'image/gif'; one.data = await asBase64(file); }
-          else one.data = pic ? await shrink(file) : await asBase64(file);
-          if (pic && !/\.(jpe?g|gif)$/i.test(one.name)) one.name = `${one.name.replace(/\.[^.]*$/, '') || 'photo'}.${one.type === 'image/gif' ? 'gif' : 'jpg'}`;
-          one.loading = false;
-        } catch (err) { onNotice(err.message); atts = atts.filter((other) => other !== one); }
-        drawAtts();
-      }
+    /** The line to the desk is up again: what came meanwhile in a conversation the desk has no tile of is asked for. */
+    async function onBack() {
+      const at = id;
+      if (!at) return;
+      try {
+        const got = await get(`/api/peek?id=${encodeURIComponent(at)}`);
+        const fresh = got.items || [];
+        out.settle(at, fresh, true);
+        if (at !== id) return;
+        const follow = nearEnd();
+        items = fresh.reduce(Face.withItem, items);
+        draw(follow);
+      } catch { /* the next time it is up */ }
     }
-    $('attach').addEventListener('click', () => $('attach-input').click());
-    $('attach-input').addEventListener('change', () => { const files = Array.from($('attach-input').files || []); $('attach-input').value = ''; addFiles(files); });
-    $('att-chips').addEventListener('click', (event) => {
-      const button = event.target.closest('[data-drop]');
-      if (!button) return;
-      const [gone] = atts.splice(Number(button.dataset.drop), 1);
-      if (gone && gone.url) URL.revokeObjectURL(gone.url);
-      drawAtts();
-    });
 
-    line.addEventListener('input', fit);
+    line.addEventListener('input', () => { drafts.set(id, { text: line.value }); fit(); });
     line.addEventListener('keydown', (event) => { if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && root.matchMedia('(hover: hover)').matches) { event.preventDefault(); say(); } });
+    $('thread-scroll').addEventListener('scroll', drawEnd, { passive: true });
+    $('to-end').addEventListener('click', toEnd);
     $('send').addEventListener('click', say);
     $('stop').addEventListener('click', () => post(Face.inTerminal(row()) ? '/api/termstop' : '/api/stop', { id }).catch((err) => onNotice(err.message)));
-    $('quote-drop').addEventListener('click', () => { quote = ''; drawBar(); });
+    $('quote-drop').addEventListener('click', () => setQuote(''));
+    $('outbox').addEventListener('click', onOutPress);
     $('ask-bar').addEventListener('click', (event) => { const button = event.target.closest('[data-choice]'); if (button) answer({ choice: button.dataset.choice }); });
+    thread.addEventListener('click', (event) => { const summary = event.target.closest('summary'); if (summary) onFold(summary); });
+    thread.addEventListener('click', (event) => { const button = event.target.closest(OFFER); if (button && !button.disabled) takeToWork(id, button.dataset.name); });
     thread.addEventListener('click', (event) => { const button = event.target.closest('button[data-pick]'); if (button) pick(Number(button.dataset.pick)); });
     root.FlaudePhoneCard.onLongPress(thread, onHold);
 
-    return { open, onItems, onItem, onDelta, onConv, current: () => id };
+    return { open, onItems, onItem, onDelta, onConv, onBack, takeToWork, current: () => id,
+      atEnd: nearEnd, toEnd };
   }
 
   root.FlaudePhoneThread = { create };

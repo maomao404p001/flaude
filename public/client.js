@@ -53,6 +53,11 @@
 
   // 回報這個 beside a red notice opens 回報問題 (public/reportsheet.js) with that notice in it.
   const help = self.FlaudeHelp.create(document, { onReport: (message) => report.open(message) });
+  document.getElementById('help-mark').addEventListener('click', () => help.toggle());
+  // The first time Flaude is opened in this browser, it says what it does for you (public/help.js), once.
+  try {
+    if (!localStorage.getItem('flaude.intro')) { localStorage.setItem('flaude.intro', '1'); help.open(); }
+  } catch { /* nowhere to remember it: not shown by itself */ }
   // Flaude's own new versions (public/updates.js): the bar's mark, and what is typed told to the server so it never restarts under his hands.
   let updates = null;
   // Movement is on unless switched off in the workspace (Alt+Shift+Y, or M in the type panel).
@@ -64,7 +69,9 @@
     onClose: (kept) => { tiles.refocus(); if (kept) did('palette'); } });
   self.FlaudeBar.create(document, { get, onNotice: help.setNotice });
   // How much of the subscription is used, as two lines that fill (public/limitbar.js); the other models' rests beside their names.
-  const limitBar = self.FlaudeLimitBar.create(document, { onClose: () => tiles.refocus() });
+  // The accounts stand in the same sheet (public/accounts.js).
+  const accounts = self.FlaudeAccounts.create(document, { get, post });
+  const limitBar = self.FlaudeLimitBar.create(document, { onClose: () => tiles.refocus(), onOpen: accounts.open });
   const report = self.FlaudeReportSheet.create(document, { post, issues: () => about.issues, lastTrouble: () => help.lastTrouble(), onClose: () => tiles.refocus() });
   function showLimits(limits, rests) {
     limitBar.set(limits, rests);
@@ -106,7 +113,7 @@
     onResult: (source, text, bad) => { const tile = tiles.byId(source.tile); if (tile && source.card) tile.noteSent(source.card, text, bad); help.setNotice(text, !bad); },
     // The block being chosen for 送去, outlined in its thread.
     onBlock: (source, i) => { const tile = tiles.byId(source.tile); if (tile) tile.outline(source.card, i); } });
-  updates = self.FlaudeUpdates.create(document, { post, notice: help.setNotice, drafts: () => tiles.drafts(), onClose: () => tiles.refocus() });
+  updates = self.FlaudeUpdates.create(document, { post, notice: help.setNotice, drafts: () => tiles.drafts(), listDrafts: () => list.drafts(), onClose: () => tiles.refocus() });
   // Alt+V or /memory: what the focused tile's Claude carries; Enter opens a file in a file tile.
   // Alt+Shift+M: the phones paired with this Flaude, and the bar's mark while any is (public/pairsheet.js).
   const pairing = self.FlaudePairSheet.create(document, { get, post, onNotice: help.setNotice, onClose: () => tiles.refocus() });
@@ -202,15 +209,17 @@
 
   const favicon = self.FlaudeFavicon.create(document);
 
-  /** The bar's lamp, the tab's title and its icon: how many answers wait unread, how many conversations are at work, tiles or not. */
+  /** The bar's lamp says what matters most now: what waits for him, else what is new, else what runs. The tab's title and icon count the first two. */
   function showInbox(counts) {
-    const { unread = 0, busy = 0 } = counts || {};
+    const { unread = 0, waiting = 0 } = counts || {};
     const lamp = document.getElementById('inbox-lamp');
-    lamp.hidden = !unread && !busy;
-    lamp.className = `bi can${unread ? ' unread' : ' busy'}`;
-    lamp.textContent = [unread ? `${unread} 封新回覆` : '', busy ? `${busy} 個在跑` : ''].filter(Boolean).join(' · ');
-    document.title = unread ? `(${unread}) Flaude` : 'Flaude';
-    favicon.setUnread(unread);
+    const words = self.FlaudePreview.lampWords(counts || {});
+    lamp.hidden = !words;
+    lamp.className = `bi can${unread || waiting ? ' unread' : ' busy'}`;
+    lamp.textContent = words;
+    lamp.title = `${self.FlaudePreview.inboxWords(counts || {})}（Alt+U）`;
+    document.title = unread + waiting ? `(${unread + waiting}) Flaude` : 'Flaude';
+    favicon.setUnread(unread + waiting);
   }
   // The lamp says how much runs in the background: pressed, it shows all of it.
   document.getElementById('inbox-lamp').addEventListener('click', () => perform({ name: 'background' }));
@@ -246,6 +255,17 @@
     announce(out.say);
   }
 
+  // What 巡航 had put away when it last said, by conversation; null until it has.
+  let away0 = null;
+  /** 巡航 (lib/cruise.js): its switch in the list. A tile that went away by itself is said, once. */
+  function showCruise(view) {
+    const shut = ((view && view.shut) || []).map((one) => one.id);
+    const more = away0 && !list.isOpen() ? shut.filter((id) => !away0.includes(id)).length : 0;
+    away0 = shut;
+    if (more) announce(`巡航收掉 ${more} 格做完的。Alt+U 看得到，按一下就開回來`);
+    list.setCruise(view);
+  }
+
   const handlers = {
     update: (data) => updates.set({ on: true, ...data }),
     snapshot(data) {
@@ -262,6 +282,7 @@
       sides.setAll(data.others || {});
       about = data.about || about;
       updates.set(data.update);
+      showCruise(data.cruise);
       help.setAbout({ ...about, updating: Boolean(data.update && data.update.on) });
       applyWorkspace(data);
       pairing.onPaired(data.paired);
@@ -281,6 +302,7 @@
     delta(data) { tiles.onDelta(data.conv, data.id, data.text); list.onDelta(data.conv, data.id, data.text); },
     other: sides.onColumn,
     limits: (data) => showLimits(data),
+    accounts: () => { if (limitBar.isOpen()) accounts.reload(); },
     rests: (data) => { limitBar.setRests(data); sides.setRests(data); },
     inbox(counts) { showInbox(counts); watchFleet(counts); },
     html(job) { frames.run(job); },
@@ -288,6 +310,7 @@
     file: (change) => tiles.onFile(change),
     site: (change) => tiles.onSite(change),
     paired: (data) => pairing.onPaired(data.count),
+    cruise: showCruise,
   };
   // The Html tool's frames, and the renders Claude is waiting on (public/htmlframe.js).
   const frames = self.FlaudeHtml.create(document, { post,
@@ -553,6 +576,8 @@
   document.addEventListener('keydown', onKey);
   document.addEventListener('keydown', () => { lastKey = Date.now(); help.keyed(); }, true);
   self.FlaudeTip.attach(document);
+  // Ctrl+C over a sentence with pictures takes the pictures along (public/picclip.js).
+  self.FlaudePicClip.attachCopy(document, location.origin);
   document.addEventListener('input', () => { lastKey = Date.now(); }, true);
   document.addEventListener('compositionstart', () => { composing = true; }, true);
   document.addEventListener('compositionend', () => { composing = false; lastKey = Date.now(); }, true);

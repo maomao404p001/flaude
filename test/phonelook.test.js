@@ -3,11 +3,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { rowsOf, themeFor, readWalls } = require('../public/phonelook.js');
 
+const OWN = { name: 'nord-mine', dark: true, own: true };
 const THEMES = [{ name: 'tokyo-night', dark: true }, { name: 'nord', dark: true }, { name: 'catppuccin-latte', dark: false }];
-const kinds = (rows) => rows.map((row) => (row.kind === 'theme' ? row.theme.name : row.kind));
+const kinds = (rows) => rows.map((row) => (row.kind === 'theme' ? row.theme.name : row.kind === 'group' ? `[${row.key}]` : row.kind));
 
-test('the menu: follow the phone first, the themes, then what can be done; typing leaves only the themes that match', () => {
-  assert.deepEqual(kinds(rowsOf(THEMES, '')), ['follow', 'tokyo-night', 'nord', 'catppuccin-latte', 'copy', 'wall']);
+test('the menu: follow the phone, then groups with one open at most; typing leaves only the themes that match', () => {
+  assert.deepEqual(kinds(rowsOf(THEMES, '')), ['follow', '[dark]', '[light]', '[make]']);
+  assert.deepEqual(kinds(rowsOf(THEMES, '', 'dark')), ['follow', '[dark]', 'tokyo-night', 'nord', '[light]', '[make]']);
+  assert.deepEqual(kinds(rowsOf(THEMES.concat(OWN), '', 'make')), ['follow', '[own]', '[dark]', '[light]', '[make]', 'copy', 'wall']);
   assert.deepEqual(kinds(rowsOf(THEMES, 'nor')), ['nord']);
   assert.deepEqual(kinds(rowsOf(THEMES, '亮')), ['catppuccin-latte']);
   assert.deepEqual(kinds(rowsOf(THEMES, 'zzz')), []);

@@ -117,6 +117,10 @@ async function startEmpty() {
     await stopped;
     clearTimeout(late);
     await endOfAll(home, bin);
+    // A claude begun just before the end may not have left its process id yet: it ends by itself, and until it has,
+    // Windows keeps the folder it stands in. One that never ends fails here.
+    const removed = await until(() => { try { fs.rmSync(scratch, { recursive: true, force: true }); } catch { /* still held */ } return !fs.existsSync(scratch); });
+    assert.ok(removed, `something still holds ${scratch}`);
   };
   return { base: `http://127.0.0.1:${port}`, home, said: () => said, stop };
 }

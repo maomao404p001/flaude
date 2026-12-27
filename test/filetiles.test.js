@@ -91,3 +91,15 @@ test('filetiles: a file remembers the conversation it was opened from, where a q
   assert.equal(back.snapshot().files[id].from, conv, 'kept across a restart');
   back.shutdown();
 });
+
+test('tidy: past the closed ones kept, a conversation holding a piece of work (a 健檢 done, not taken) is never dropped', () => {
+  const { KEEP_CLOSED } = require('../lib/tidy');
+  const convs = {};
+  const id = (n) => `c-${String(n).padStart(12, '0')}`;
+  for (let n = 0; n < KEEP_CLOSED + 5; n += 1) convs[id(n)] = { at: 1000 + n };
+  convs[id(999)] = { at: 1, summary: { job: { state: 'review' } } };
+  const out = tidy({ convs }, 'C:\\home');
+  assert.ok(out.convs[id(999)], 'the oldest of all, but it holds a check report');
+  assert.equal(out.dropped.includes(id(999)), false);
+  assert.equal(out.dropped.length, 5, 'the oldest plain ones go, as before');
+});

@@ -65,7 +65,7 @@
 
 ## 先確認通道把名字傳對了
 
-這一步還沒有在真的 Tailscale 或 Cloudflare 上試過。Flaude 只回應打到 `remote.json` 裡那個名字的請求；如果通道在半路把名字換掉，手機會被擋。
+Tailscale Serve 試過了（2026-12-21，Windows）：名字原封不動傳過來。Cloudflare Tunnel 還沒試過。Flaude 只回應打到 `remote.json` 裡那個名字的請求；如果通道在半路把名字換掉，手機會被擋。
 
 Flaude 開著的時候，在任何一台連得到那個網址的電腦上打：
 
@@ -89,8 +89,9 @@ curl -s https://desk.your-tailnet.ts.net/api/state
 
 ## 手機上能做什麼
 
-- 看清單和每一段對話。
-- 在已經開著的對話裡說一句話（電腦上那格會在這句上面標一個淡淡的「從手機」）。
+- 看清單和每一段對話。在等你回的排在最上面。
+- 在已經開著的對話裡說一句話（電腦上那格會在這句上面標一個淡淡的「從手機」）。沒送出去的會留著，按「重送」再送一次，不會變成兩句。
+- 聊完按「帶去做事」，帶到那個專案開工。
 - 在你的專案裡開一個做事的對話。
 - 回答 Claude 正在問的那一題：只能「允許」或「不允許」這一次，沒有「以後都允許」。
 - 停下正在跑的那一輪。
@@ -129,7 +130,7 @@ curl -s https://desk.your-tailnet.ts.net/api/state
 - iPhone 的 Safari、Android 的 Chrome，實際打開這一頁。
 - 加到主畫面之後，從圖示打開。
 - 通知：iPhone（從主畫面打開的）和 Android 真的收到、點了會不會打開那段對話。
-- Tailscale Serve 和 Cloudflare Tunnel 有沒有把網址的名字原封不動傳給 Flaude（上面那條 `curl` 就是在查這個）。
+- Cloudflare Tunnel 有沒有把網址的名字原封不動傳給 Flaude（上面那條 `curl` 就是在查這個；Tailscale Serve 傳得對）。
 - 打字時手機鍵盤會不會蓋住輸入框。
 - 往右滑回上一頁、長按一段字跳出的卡片，用手指實際操作。
 - 在電腦上登出之後，手機上開著的那一頁是不是馬上斷。

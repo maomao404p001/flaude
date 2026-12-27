@@ -14,6 +14,8 @@
   const KEY = 'flaude.notify';
   const ICON = '/icons/192.png';
 
+  // A piece of work is called by what it is for, as its tile's title is (public/preview.js titleOf).
+  const calledOf = (summary) => (!summary.chat && summary.job && summary.job.goal) || summary.name;
   const stateOf = (summary) => ({ busy: summary.mode !== 'idle', asking: Number(summary.asking) > 0 });
   const folder = (cwd) => String(cwd || '').split(/[\\/]/).filter(Boolean).pop() || '';
   const where = (summary) => `${summary.spaceLabel || `工作區 ${Number(summary.space) || 1}`} · ${summary.chat ? '聊天' : folder(summary.cwd)}`;
@@ -30,8 +32,8 @@
     const next = { ...seen, [summary.id]: now };
     if (!was || !summary.open) return { seen: next, notice: null };
     const say = (kind, title) => ({ seen: next, notice: { id: summary.id, kind, title, body: where(summary) } });
-    if (now.asking && !was.asking) return say('ask', `${summary.name} 在等你回答`);
-    if (was.busy && !now.busy && !now.asking && !summary.queued) return say('done', `${summary.name} 做完了`);
+    if (now.asking && !was.asking) return say('ask', `${calledOf(summary)} 在等你回答`);
+    if (was.busy && !now.busy && !now.asking && !summary.queued) return say('done', `${calledOf(summary)} 做完了`);
     return { seen: next, notice: null };
   }
 

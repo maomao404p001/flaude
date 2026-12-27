@@ -110,7 +110,9 @@
     const left = sumTo(sized, first);
     return sized.map((w, i) => {
       const x = sumTo(sized, i) - left;
-      return { x, y: 0, w, h: box.h, hidden: false, off: x < -1 || x + w > box.w + 1 };
+      const off = x < -1 || x + w > box.w + 1;
+      // Partly on the screen (a column beside it was made narrower): shown as far as it reaches, so no desk is left bare.
+      return { x, y: 0, w, h: box.h, hidden: false, off, part: off && x < box.w - 1 && x + w > 1 };
     });
   }
 

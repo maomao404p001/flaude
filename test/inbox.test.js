@@ -94,8 +94,8 @@ test('the list\'s second page of keys: H shows or puts away the closed ones and 
   assert.deepEqual(['KeyH', 'KeyR', 'KeyF', 'KeyX', 'KeyS', 'ArrowLeft', 'ArrowDown'].map((code) => prefixActionOf(key(code))),
     ['closed', 'rename', 'fork', 'close', null, 'left', 'middle'], 'S no longer turns the order over: there is one order');
   assert.equal(prefixActionOf(key('KeyH', { ctrlKey: true })), null);
-  assert.match(PREFIX_HINT('busy', { withClosed: false, hidden: 3 }), /X 關掉它　H 顯示已關閉的對話（3）/);
-  assert.match(PREFIX_HINT('busy', { withClosed: true, hidden: 0 }), /X 關掉它　H 收起已關閉的對話　/);
+  assert.match(PREFIX_HINT('busy', { withClosed: false, hidden: 3 }), /C 收掉這個專案停著的　H 顯示已關閉的對話（3）/);
+  assert.match(PREFIX_HINT('busy', { withClosed: true, hidden: 0 }), /C 收掉這個專案停著的　H 收起已關閉的對話　/);
   assert.deepEqual(PREFIX_EVERYDAY, ['↑↓ 換對話', 'Alt+↑↓ 捲回覆', 'Alt+A 已讀', 'Shift+Tab 回剛剛那個', 'Alt+N 新對話', 'Alt+X 關掉', 'Enter 沒打字就打開']);
 });
 
@@ -159,7 +159,7 @@ test('a sentence the server holds as not arrived is offered again in the list, i
 
 test('a bubble says where its sentence stands when it is not simply said', () => {
   // The drawing module is the page's own: it is given the two it leans on, as the page gives them.
-  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js') };
+  global.self = { FlaudeMd: require('../public/md.js'), FlaudeAsking: require('../public/asking.js'), FlaudeDiff: require('../public/diff.js'), FlaudeAgents: require('../public/agents.js'), FlaudeOffer: require('../public/offer.js'), FlaudeHtml: require('../public/htmlframe.js'), FlaudeTestBar: require('../public/testbar.js'), FlaudeToolOut: require('../public/toolout.js'), FlaudeLive: require('../public/live.js'), FlaudeStamp: require('../public/stamp.js') };
   require('../public/view.js');
   const { describe } = global.self.FlaudeView;
   delete global.self;
@@ -174,7 +174,7 @@ test('inbox: a list brought up before the server has answered says it is reading
   assert.equal(emptyLine(false), '讀取對話中…');
   assert.equal(emptyLine(true), '沒有符合的對話');
   const list = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'list.js'), 'utf8');
-  assert.match(list, /class="none">\$\{emptyLine\(read\)\}</);
+  assert.match(list, /: emptyLine\(read\);\s+\$\('rows'\)\.innerHTML = rows\.length \? first \+ parts\.join\(''\) \+ last : `<div class="none">\$\{escapeHtml\(none\)\}</);
   assert.match(list, /all = \(await get\('\/api\/list'\)\)\.rows;\s+read = true;/);
   // Each time it is brought up it is read again: an empty list from last time is not taken for the answer.
   assert.match(list, /chosenId = '';\s+read = false;/);

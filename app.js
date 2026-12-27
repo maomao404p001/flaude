@@ -24,6 +24,9 @@ const { createManager } = require('./lib/manager');
 const { projectNamed, writeChatPrompt } = require('./lib/chatprompt');
 const { checkHandCard, oneProject, WORK_PROMPT_FILE } = require('./lib/handcard');
 const { spawnClaude, checkClaude, learnFlags, isUuid } = require('./lib/claude');
+const { createLocalModel } = require('./lib/localmodel');
+const { createSift } = require('./lib/sift');
+const { HANDS_FILE, HANDS_ENV } = require('./lib/hands');
 const { createScout } = require('./lib/chat');
 const { detectModels } = require('./lib/models');
 const { RELAY_AT } = require('./lib/baggage');
@@ -62,13 +65,20 @@ const { ico } = require('./lib/ico');
 const { appFiles } = require('./lib/appmanifest');
 const { markSeen } = require('./lib/startup');
 const { aboutOf } = require('./lib/about');
-const { createLimitsKeep } = require('./lib/limits');
+const { createLimitsKeep, createLimitsByAccount } = require('./lib/limits');
+const { createAccounts, MAIN } = require('./lib/accounts');
+const { createAccountRoutes } = require('./lib/accountroutes');
+const { createChecks, SITE_DIR, BLOG_DIR, labelOf } = require('./lib/checks');
+const { createArticles } = require('./lib/articles');
+const { createHarvest } = require('./lib/harvest');
 const { createPhone } = require('./lib/phone');
 const { createReportRoutes } = require('./lib/reportroutes');
+const { askOnce } = require('./lib/report');
+const { createCruise, marksOf } = require('./lib/cruise');
 const { createActionRoutes } = require('./lib/actionroutes');
 const { sourceOf } = require('./lib/update');
 const { createUpdateRoutes, PAGE_ID } = require('./lib/updateroutes');
-const { sendJson, serveStatic, PAGE_FILES, readJson, isLocalRequest, checkSend, checkCwd, checkTarget, checkName, checkLayout, checkSpace, checkMode, checkSizes, checkCarry, isConvId } = require('./lib/http');
+const { sendJson, serveStatic, PAGE_FILES, readJson, isLocalRequest, checkSend, checkCwd, checkTarget, checkName, checkLayout, checkSpace, checkMode, checkSizes, checkCarry, isConvId, checkJobAct } = require('./lib/http');
 const { createHyprWhere } = require('./lib/hyprwhere');
 
 const HEARTBEAT_MS = 25000;
@@ -93,6 +103,7 @@ const ICONS = {
 const MAX_DRAFT = 100000;
 // How often the sessions running outside are looked at: with a page open, and with none (as the U panel: 3 s and 20 s).
 const FLEET_MS = 3000;
+const ACCOUNT_MS = 30000;
 const FLEET_AWAY = 7;
 const SEND_BODY = 60 * 1024 * 1024;
 const WALL_BODY = 15 * 1024 * 1024;
@@ -100,6 +111,8 @@ const WALL_BODY = 15 * 1024 * 1024;
 const TOOL_BODY = 600 * 1024;
 const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
+// Ollama comes and goes: looked for again this often, for the conversations started after.
+const LOCAL_LOOK_MS = 60000;
 const BIG = { '/api/upload': SEND_BODY, '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
   missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
@@ -133,7 +146,7 @@ function create(opts) {
   // Chat conversations run in their own empty folder, so no project's CLAUDE.md or settings come along.
   const chatDir = path.join(opts.dataDir, 'chat');
   fs.mkdirSync(chatDir, { recursive: true });
-  const check = opts.checkClaude || checkClaude;
+  const check = opts.checkClaude || (() => checkClaude({ ...process.env, ...accounts.ready(accounts.current()) }));
   // Which newer flags the installed claude knows; a test's stand-in is not asked.
   if (!opts.spawnClaude && !opts.checkClaude) learnFlags();
   // The pictures of a sentence not answered yet are held in the data folder until it is (lib/images.js).
@@ -152,6 +165,7 @@ function create(opts) {
   let files = null;
   let actions = null;
   let siteTool = null;
+  let cruise = null;
   let phone = null;
   function emit(type, data) {
     // A turn that begins in a work tile: the action system notes the project's state (lib/actiontool.js).
@@ -167,6 +181,8 @@ function create(opts) {
     // Other programs hear of it through the door, in the door's own few events.
     if (door) door.onEvent(type, data);
     if (phone) phone.onEvent(type, data);
+    // One in the summary of 巡航 was answered, opened or went to work: the summary follows.
+    if (cruise && type === 'conv') cruise.changed();
   }
 
   // A model out of quota is saved, and the bar hears until when (public/limitbar.js).
@@ -197,6 +213,13 @@ function create(opts) {
   siteTool = createSiteTool({ monkey, ownSites,
     scriptsRoot: () => newParent(), look: (call) => lookTool.call(call), openSite: (conv, file, site) => workspace.openSite(conv, file, site),
     attach: (conv, tool, fields) => workspace.attachHtml(conv, tool, fields), convOf: htmlTool.convOf, emit, ownPort: opts.port });
+  // The Sift tool (lib/sift.js): the model on this machine picks lines out of long files. A test's stand-in asks for none.
+  const localModel = opts.localModel || createLocalModel();
+  const sift = createSift({ model: localModel, convOf: htmlTool.convOf, folderOf: (conv) => workspace.workFolder(conv) });
+  const lookLocal = opts.localModel || (!opts.spawnClaude && !opts.checkClaude) ? () => localModel.look() : () => undefined;
+  lookLocal();
+  const localTimer = setInterval(lookLocal, LOCAL_LOOK_MS);
+  localTimer.unref();
   // The page may frame one origin besides its own: a configured LocalMonkey's proxy (never its admin), for site tiles.
   const frameSrc = () => monkey.frameOrigin();
   const toolDir = path.join(opts.dataDir, 'mcp');
@@ -215,6 +238,7 @@ function create(opts) {
     const server = { type: 'stdio', command: process.execPath, args: [HTMLMCP],
       env: { FLAUDE_TOOL_URL: `http://127.0.0.1:${opts.port}/tool/html`, FLAUDE_LOOK_URL: `http://127.0.0.1:${opts.port}/tool/look`,
         FLAUDE_SITE_URL: `http://127.0.0.1:${opts.port}/tool/site`, FLAUDE_TOOL_KEY: key,
+        ...(how.lean || !localModel.name() ? {} : { FLAUDE_SIFT_URL: `http://127.0.0.1:${opts.port}/tool/sift` }),
         ...(how.lean ? {} : { FLAUDE_ACT_URL: `http://127.0.0.1:${opts.port}/tool/act` }) } };
     fs.mkdirSync(toolDir, { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ mcpServers: { flaude: server } }), { mode: 0o600 });
@@ -222,13 +246,25 @@ function create(opts) {
     return { how: { ...how, mcpConfig: file, onExit: (...args) => { done(); how.onExit(...args); } }, done };
   }
 
+  // How many claude processes run on each account: one in use is not taken away under them.
+  let inUseBy = {};
+  const countOn = (id, by) => { inUseBy = { ...inUseBy, [id]: (inUseBy[id] || 0) + by }; };
+
   // Copies of a project to try something in (lib/tries.js); a claude in one gets that copy's rules.
   const tries = createTries({ dataDir: opts.dataDir });
 
   function startWith(how) {
     const promptFile = how.lean ? chatPrompt : WORK_PROMPT_FILE;
     const tooled = withTools(promptFile ? { ...how, promptFile } : how);
-    try { return startClaude({ ...tooled.how, settings: tries.settingsFor(how.cwd) }); } catch (err) { tooled.done(); throw err; }
+    // What an account no longer in use says of its limits is not the bar's any more.
+    const account = how.account || MAIN;
+    const onRow = (row) => { if (row.type !== 'rate_limit_event' || account === accounts.current()) how.onRow(row); };
+    const onExit = (...args) => { countOn(account, -1); tooled.how.onExit(...args); };
+    try {
+      const proc = startClaude({ ...tooled.how, onRow, onExit, accountEnv: { ...accounts.ready(account), ...(how.hands ? HANDS_ENV : {}) }, ...(how.hands ? { agents: HANDS_FILE } : {}), settings: tries.settingsFor(how.cwd) || checks.selfSettings(how.cwd), effort: how.lean ? '' : checks.effortFor(how.cwd) });
+      countOn(account, 1);
+      return proc;
+    } catch (err) { tooled.done(); throw err; }
   }
 
   // A terminal's claude says where its window is: the desktop's workspace and screen (Hyprland only).
@@ -239,6 +275,18 @@ function create(opts) {
     return { ...list, rows: list.rows.map((row) => (found[pidOf(row)] ? { ...row, where: found[pidOf(row)] } : row)) };
   }
 
+  // The person's accounts (lib/accounts.js), and the limits of each: the bar shows those of the one in use.
+  const accounts = opts.accounts || createAccounts({ dataDir: opts.dataDir, onChange: () => accountsChanged(),
+    // A test's stand-in for claude has no login to ask about, and shares nothing of the person's own folder.
+    ...(opts.spawnClaude || opts.checkClaude ? { status: async () => null, login: () => false, mainDir: path.join(opts.dataDir, 'claude'), mainJson: path.join(opts.dataDir, 'claude', '.claude.json') } : {}) });
+  const limitsKeep = createLimitsByAccount({ accounts, main: createLimitsKeep({ dataDir: opts.dataDir, claudeJson: opts.claudeJson || '', notesFile: opts.notesFile || '' }),
+    other: (id) => createLimitsKeep({ dataDir: path.join(opts.dataDir, 'accountlimits', id), claudeJson: path.join(opts.dataDir, 'accounts', id, '.claude.json'), notesFile: '' }) });
+  const accountRoutes = createAccountRoutes({ accounts, limits: limitsKeep.of, busy: (id) => (inUseBy[id] || 0) > 0 });
+  function accountsChanged() {
+    // Only that it changed: a paired phone hears this too, and the names are the desk's (GET /api/accounts).
+    emit('accounts', {});
+    emit('limits', limitsKeep.current());
+  }
   const workspace = createWorkspace({
     // The Claude app's address of a session it opened here (lib/termsay.js): the phone offers it to answer there.
     appLinkOf,
@@ -254,7 +302,8 @@ function create(opts) {
     running,
     takeover: walled ? NO_TAKEOVER : opts.takeover || createTakeover({ running }),
     // The subscription's limits, kept across restarts; Claude Code's own file is read by the main copy only.
-    limitsKeep: createLimitsKeep({ dataDir: opts.dataDir, claudeJson: opts.claudeJson || '' }),
+    limitsKeep,
+    accounts,
     saveBaton: store.saveBaton,
     relayAt: opts.relayAt === undefined ? RELAY_AT : opts.relayAt,
     homeDir,
@@ -272,6 +321,14 @@ function create(opts) {
   owns = (sessionId) => workspace.ownsSession(sessionId);
   // The chat folder is Flaude's own, not somewhere to work.
   const projects = opts.projects || createProjects({ exclude: [chatDir, tries.dir], home: homeDir, nearby: true });
+  // Checks spend the chosen account and no other: its limits stop them, not those of the one the tiles went on to.
+  const checkLimits = () => ({ ...(limitsKeep.of(accounts.chosen()) || { windows: [] }), rest: accounts.restOf(accounts.chosen()) });
+  // 健檢 (lib/checks.js): checks ordered on projects, run a few at a time out of sight.
+  const checks = createChecks({ workspace, projects, dataDir: opts.dataDir, limits: checkLimits, checkFolder: (cwd) => checkCwd({ cwd }) });
+  // 全收 (lib/harvest.js): every check report done is taken, and the projects are pushed one after another.
+  // The 文章牆: the blog's articles, read off its history (lib/articles.js).
+  const articles = createArticles({ blogDir: opts.blogDir || BLOG_DIR });
+  const harvest = createHarvest({ workspace, rowsNow: checks.rowsNow, siteDir: SITE_DIR, selfDir: __dirname, dataDir: opts.dataDir, push: opts.push, labelOf });
   // The action system (lib/actionroutes.js): a kept change run again on a project Flaude knows, and its ledger.
   actions = createActionRoutes({ dataDir: opts.dataDir, convOf: htmlTool.convOf, attach: (conv, tool, fields) => workspace.attachHtml(conv, tool, fields),
     folderOf: (id) => workspace.workFolder(id), folders: () => workspace.summaries().filter((one) => !one.chat && one.cwd).map((one) => one.cwd), projects,
@@ -322,6 +379,10 @@ function create(opts) {
 
   const heartbeat = setInterval(() => { clients.forEach((res) => res.write(': ping\n\n')); door.ping(); }, HEARTBEAT_MS);
   // The transcripts are looked at again while somebody has the page open; never on a request's time.
+  // An account whose limit is back is used again: the bar hears of it.
+  const accountTick = setInterval(() => accounts.tick(), ACCOUNT_MS);
+  accountTick.unref();
+  if (accounts.many()) accounts.refresh().catch(() => undefined);
   const timekeeper = setInterval(() => { if (worklog && clients.length > 0) worklog.scan(); }, TIME_SCAN_MS);
   timekeeper.unref();
   if (worklog) worklog.scan();
@@ -329,7 +390,7 @@ function create(opts) {
 
   // The page is what its files held when this server started (lib/page.js); a tab with another stamp loads itself again.
   const page = loadPage(publicDir, PAGE_FILES);
-  const snapshot = () => ({ ...workspace.snapshot(), day: today.bar(), stamp: page.stamp, about: ABOUT, update: updates.view(), paired: phone.count() });
+  const snapshot = () => ({ ...workspace.snapshot(), day: today.bar(), stamp: page.stamp, about: ABOUT, update: updates.view(), cruise: cruise.view(), paired: phone.count() });
 
   // What is installed on this desk (lib/installed.js): its status is asked only while a page is open.
   const installed = createInstalledRoutes({ dataDir: opts.dataDir, emit, pagesOpen: () => clients.length > 0 });
@@ -372,6 +433,11 @@ function create(opts) {
   const busy = () => ({ ...countBusy(workspace.summaries()), resting: resting(), pages: countPages(stamps.map((one) => one.stamp), page.stamp) });
   // Flaude updating itself (lib/updater.js): only when server.js says this copy may, and only when nobody would notice.
   const updates = createUpdateRoutes({ update: opts.update || null, dataDir: opts.dataDir, emit, busy });
+  // 巡航 (lib/cruise.js): tiles whose work is over are put away, with a summary; the small model runs on the account in use.
+  cruise = createCruise({ workspace, dataDir: opts.dataDir, onChange: (view) => { workspace.setCruised(marksOf(view)); emit('cruise', view); }, drafted: updates.drafted, ...optional('now'),
+    ask: opts.cruiseAsk || ((prompt, model) => askOnce({ start: startWith, cwd: chatDir, prompt, model, unkept: true, account: accounts.current() })) });
+  // What it made of each before the restart is on the rows from the start.
+  cruise.changed();
   // 回報問題 (lib/report.js): the draft only; the person sends it from GitHub's own page.
   const reports = createReportRoutes({ root: __dirname, dataDir: opts.dataDir, chatDir, url: sourceOf({}, require('./package.json')), start: startClaude,
     setup: () => setup, projects: () => projects.list(), issues: ABOUT.issues, ...optional('reportAsk'), ...optional('reportVersion') });
@@ -581,6 +647,25 @@ function create(opts) {
     return done === false ? sendJson(res, 404, { error: '找不到這場對話' }) : sendJson(res, 200, done === true ? { ok: true } : done);
   }
 
+  /** 好，交給它做完 in a work tile: the work goes on in a tile beside it (lib/job.js). */
+  async function handOver(res, body) {
+    const target = checkTarget(body);
+    const checked = checkSend(body, others.names());
+    const bad = [target, checked].find((one) => !one.ok);
+    if (bad) return sendJson(res, 400, { error: bad.error });
+    const status = setup === 'ok' ? 'ok' : await refreshSetup();
+    if (status !== 'ok') return sendJson(res, 409, { error: SETUP_HELP[status] || 'Claude Code 還沒準備好' });
+    const made = await workspace.handOver(target.value, { ...checked.value, images: [] });
+    return made.error ? sendJson(res, 409, { error: made.error }) : sendJson(res, 200, made);
+  }
+
+  /** 收下, 結束 or 否決 on a piece of work handed over (lib/job.js). */
+  function jobAct(res, body) {
+    const checked = checkJobAct(body);
+    if (!checked.ok) return sendJson(res, 400, { error: checked.error });
+    return onTarget(res, body, (id) => workspace.jobAct(id, checked.value.act, checked.value.index));
+  }
+
   function rename(res, body) {
     const checked = checkName(body);
     if (!checked.ok) return sendJson(res, 400, { error: checked.error });
@@ -665,6 +750,8 @@ function create(opts) {
 
   async function post(res, pathname, body) {
     if (pathname === '/api/rest') return rest(res, body);
+    const switched = accountRoutes.post(pathname, body);
+    if (switched) return sendJson(res, switched.status, switched.json);
     const paired = phone.handle('POST', pathname, body);
     if (paired) return sendJson(res, paired.status, paired.json);
     const reported = reports.post(pathname, body);
@@ -676,6 +763,7 @@ function create(opts) {
     if (pathname === '/tool/html') return toolCall(res, body);
     if (pathname === '/tool/look') return lookCall(res, body);
     if (pathname === '/tool/site') return siteCall(res, body);
+    if (pathname === '/tool/sift') return siftCall(res, body);
     if (pathname === '/api/html/report') return htmlReport(res, body);
     asked.set(res, idIn(body));
     if (look.post(res, pathname, body)) return undefined;
@@ -711,6 +799,16 @@ function create(opts) {
     if (pathname === '/api/read') return onTarget(res, body, (id) => workspace.markRead(id));
     if (pathname === '/api/stop') return onTarget(res, body, (id) => ({ stopped: workspace.stop(id) }));
     if (pathname === '/api/background/act') return background.act(body || {}).then((done) => sendJson(res, done.ok ? 200 : 409, done.ok ? { ok: true } : { error: done.error }));
+    if (pathname === '/api/job') return jobAct(res, body);
+    if (pathname === '/api/checks') return checks.order({ cwds: body.cwds, kinds: body.kinds, front: body.front === true }).then((done) => sendJson(res, done.error ? 400 : 200, done));
+    if (pathname === '/api/checks/burn') return checks.setBurn({ on: body.on === true }).then((done) => sendJson(res, 200, done));
+    if (pathname === '/api/checks/patrol') return checks.setPatrol({ on: body.on === true }).then((done) => sendJson(res, 200, done));
+    if (pathname === '/api/checks/pin') return checks.pin({ cwd: body.cwd, on: body.on === true }).then((done) => sendJson(res, done.error ? 400 : 200, done));
+    if (pathname === '/api/checks/harvest') return Promise.resolve(Number.isInteger(body.todoDone) ? harvest.doneTodo(body.todoDone) : body.watch === false ? harvest.stopWatch() : body.go === true ? harvest.run() : harvest.preview()).then((done) => sendJson(res, done.error ? 400 : 200, done));
+    if (pathname === '/api/checks/cancel') return checks.cancel({ cwd: String(body.cwd || '') }).then((done) => sendJson(res, 200, done));
+    if (pathname === '/api/cruise') return sendJson(res, 200, cruise.set(body.on === true));
+    if (pathname === '/api/cruise/now') return cruise.go({ all: true }).then((done) => sendJson(res, done.error ? 500 : 200, done));
+    if (pathname === '/api/handover') return handOver(res, body);
     if (pathname === '/api/rename') return rename(res, body);
     if (pathname === '/api/layout') return layout(res, body);
     if (pathname === '/api/motion') return motion(res, body);
@@ -766,6 +864,12 @@ function create(opts) {
     return done.status === 403 ? sendJson(res, 403, { error: 'unknown key' }) : sendJson(res, 200, done.result);
   }
 
+  /** A call of the Sift tool: answered when the local model has read the file, or as much as there was time for. */
+  async function siftCall(res, body) {
+    const done = await sift.call({ key: body.key, args: body.args });
+    return done.status === 403 ? sendJson(res, 403, { error: 'unknown key' }) : sendJson(res, 200, done.result);
+  }
+
   /** A screenshot Look took, shown under its tool line: PNG or JPEG by its first bytes, and nothing else. */
   function lookShot(res, id) {
     const bytes = shots.read(id, { binary: true });
@@ -805,6 +909,10 @@ function create(opts) {
         claude: list.rows.filter((row) => row.unreadAt > 0 || ['chat', 'relay', 'pack'].includes(row.mode) || row.kept || row.live || row.outside),
         ...found }));
     }
+    if (pathname === '/api/accounts') return accountRoutes.get().then((json) => sendJson(res, 200, json));
+    if (pathname === '/api/checks') return checks.list().then((list) => sendJson(res, 200, { ...list, harvest: harvest.state() }));
+    if (pathname === '/api/checks/harvest') return Promise.resolve(sendJson(res, 200, harvest.state()));
+    if (pathname === '/api/checks/articles') return articles().then((list) => sendJson(res, 200, { articles: list }));
     if (pathname === '/api/peek') return peek(res, searchParams.get('id') || '');
     if (pathname === '/api/carries') return carries(res, searchParams.get('id') || '');
     if (pathname === '/api/newproject') return newParent().then((parent) => sendJson(res, 200, { parent, sep: path.sep, home: homeDir }));
@@ -856,7 +964,13 @@ function create(opts) {
     clearInterval(fleet);
     clearInterval(naming);
     clearTimeout(firstNaming);
+    clearInterval(accountTick);
+    accounts.close();
+    clearInterval(localTimer);
+    cruise.stop();
     workspace.shutdown();
+    checks.stop();
+    harvest.stop();
     headless.stop();
     installed.close();
     files.close();

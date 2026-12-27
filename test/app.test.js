@@ -96,3 +96,16 @@ test('app: every page file is served, and the page may show a pasted picture but
     assert.deepEqual(statuses.filter((status) => status !== 200), []);
   } finally { t.stop(); }
 });
+
+test('app: 全收 is asked over HTTP and answers (the screen asks every second; an answer not awaited once took Flaude down)', async () => {
+  const t = await boot();
+  try {
+    const got = await t.call('/api/checks/harvest');
+    assert.equal(got.status, 200);
+    assert.deepEqual([got.body.watch, Array.isArray(got.body.feed)], [false, true]);
+    assert.equal((await t.call('/api/checks/harvest')).status, 200, 'still up');
+    assert.equal((await t.call('/api/checks/harvest', { watch: false })).status, 200);
+    assert.equal((await t.call('/api/checks/harvest', {})).status, 200, 'what it would do');
+    assert.equal((await t.call('/api/checks')).status, 200);
+  } finally { t.stop(); }
+});

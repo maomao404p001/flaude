@@ -171,8 +171,8 @@ take over a session from a terminal. Flaude's own secret files are never shown, 
    Flaude says `手機：https://…` when it starts. Without the file there is no second port and nothing new
    listening; delete the file to turn it off again.
 
-   **Not yet checked:** whether `tailscale serve` passes the address's own name on to Flaude, or puts
-   `127.0.0.1:4510` in its place. Flaude answers only requests made to the name in `remote.json`. To check,
+   **Checked (2026-12-21, Windows):** `tailscale serve` passes the address's own name on to Flaude. A tunnel
+   that put `127.0.0.1:4510` in its place would be refused, since Flaude answers only requests made to the name in `remote.json`. To check,
    with Flaude running, on any machine of your tailnet:
 
    ```

@@ -100,6 +100,8 @@ function createDoorClient({ base = 'http://127.0.0.1:4497', token = '', tokenFil
     read: (conv) => call('read', { conv }),
     /** @param {{conv:string, ask:string, choice:'allow'|'always'|'deny', text?:string, answers?:string[][]}} reply */
     answer: (reply) => call('answer', reply),
+    /** A piece of work handed over: take what it did, end it, or veto one of its own decisions (by its index). */
+    job: (conv, act, index) => call('job', index === undefined ? { conv, act } : { conv, act, index }),
     dayAdd: (text) => call('day/add', { text }),
     dayHand: (handing) => call('day/hand', handing),
     dayDone: (which) => call('day/done', which),

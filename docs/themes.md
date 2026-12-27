@@ -47,7 +47,7 @@ ask = "#bb9af7"             # a closing question
 tile_saturation = 72        # 0-100: how strong each tile's own colour is
 tile_lightness = 70         # 0-100
 
-wallpaper = "skyline"       # which drawing: skyline drift sun forest peaks moon waves grid clouds dawn contour meadow
+wallpaper = "skyline"       # which drawing: skyline drift sun forest peaks moon waves grid clouds dawn contour meadow scanlines
 font = "plex"               # a typeface to go with it: jetbrains plex sarasa wenkai maple cascadia consolas sfmono
 ```
 

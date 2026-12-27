@@ -10,10 +10,15 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.FlaudeInbox = api;
 })(typeof self !== 'undefined' ? self : this, function (Preview) {
-  const { trayOf, atWork } = Preview;
-  const TITLES = { unread: '沒讀的', busy: '在跑', read: '讀過的', closed: '已關閉' };
-  // One order, on the desk and on the phone: at work on top, then the answers, then the rest.
-  const NAMES = ['busy', 'unread', 'read', 'closed'];
+  const { trayOf, atWork, titleOf, needOf } = Preview;
+  const TITLES = { wait: '等你', running: '交辦在跑', terminal: '終端機開著的', unread: '沒讀的', busy: '在跑', read: '讀過的', shut: '巡航收掉的', taken: '今天收下的', checks: '健檢', closed: '已關閉' };
+  // First, whatever the order: what waits on the person, then work handed over that runs by itself.
+  const BOARD = ['wait', 'running'];
+  // Left out until asked for: what is closed, and the 健檢, which have a page of their own.
+  const ASIDE = ['checks', 'closed'];
+  const LAST = ['read', 'shut', 'taken'].concat(ASIDE);
+  // Then what is open in a terminal, for taking over: as much the person's to act on as the board.
+  const NAMES = BOARD.concat(['terminal', 'busy', 'unread'], LAST);
   /** No row moves until the keys have been still this long. */
   const HOLD_MS = 2500;
   /** Said and not taken up this long after: it likely never arrived. */
@@ -21,11 +26,13 @@
   /** A turn at least this long has been turned away from: its end is worth saying. */
   const WORTH_MS = 8000;
 
+  // One order, on the desk and on the phone: the board, at work, then the answers, then the rest.
   const traysIn = () => NAMES;
 
-  /** Within a tray: the newest first (an answer by when it came, the rest by when they were last touched). */
+  /** Within a tray: the newest answer first; in 等你 the questions before what is to be taken; the rest, the most recently touched first. */
   function within(tray, a, b) {
     if (tray === 'unread') return (b.unreadAt || b.at || 0) - (a.unreadAt || a.at || 0);
+    if (tray === 'wait' && needOf(a) !== needOf(b)) return needOf(a) === 'ask' ? -1 : 1;
     return (b.at || 0) - (a.at || 0);
   }
 
@@ -52,7 +59,10 @@
       const was = settled.tray[row.id];
       if (!was) return { id: row.id, tray: trayOf(row), at: -Infinity };
       // Out of the closed tray when something came of it, even if its going to work was never seen: it would be hidden with an answer waiting.
-      const moved = (was === 'busy') !== atWork(row) || (was === 'closed' && trayOf(row) === 'unread');
+      const here = trayOf(row);
+      // A piece of work moves as soon as what it needs changes: it is the board's whole point.
+      const board = [was, here].some((tray) => BOARD.includes(tray) || ['shut', 'taken', 'checks', 'terminal'].includes(tray));
+      const moved = board ? here !== was : (was === 'busy') !== atWork(row) || (was === 'closed' && here === 'unread');
       return { id: row.id, tray: moved ? trayOf(row) : was, at: moved ? -Infinity : settled.order.indexOf(row.id) };
     });
     const same = now.length === settled.order.length && now.every((one) => settled.tray[one.id] === one.tray);
@@ -71,12 +81,51 @@
     const placeOf = (row) => { const at = settled.order.indexOf(row.id); return at === -1 ? Infinity : at; };
     const trayNow = (row) => settled.tray[row.id] || trayOf(row);
     const ordered = rows.slice().sort((a, b) => placeOf(a) - placeOf(b));
-    const open = ordered.filter((row) => trayNow(row) !== 'closed');
+    const aside = (row) => ASIDE.includes(trayNow(row));
+    const open = ordered.filter((row) => !aside(row));
     const all = opts.withClosed || opts.looking || open.length === 0;
-    const shown = all ? ordered : ordered.filter((row) => trayNow(row) !== 'closed' || row.id === opts.keep);
+    const shown = all ? ordered : ordered.filter((row) => !aside(row) || row.id === opts.keep);
     const trays = traysIn(opts.first).map((name) => ({ name, title: TITLES[name], rows: shown.filter((row) => trayNow(row) === name) }))
       .filter((tray) => tray.rows.length > 0);
     return Object.assign(trays, { hidden: ordered.length - shown.length });
+  }
+
+  const folderName = (cwd) => String(cwd || '').replace(/[\\/]+$/, '').split(/[\\/]/).pop() || '';
+  /** The project a conversation is about: its folder (the whole path: two `api` folders are two projects), or the chats. */
+  const projectKey = (row) => (row.chat ? 'chat:' : `dir:${String(row.cwd || '').replace(/[\\/]+$/, '').toLowerCase()}`);
+  /** What the project is called on its tray: the folder's own name, or 聊天. */
+  const projectOf = (row) => (row.chat ? '聊天' : folderName(row.cwd) || '其他');
+  const newest = (row) => Math.max(row.unreadAt || 0, row.at || 0);
+
+  /**
+   * Ctrl+K G: the trays after the board, as one tray a project — what is said about one project together, the
+   * project last heard from first; inside, the unread first. The board, 今天收下的 and the closed tray stay as they are.
+   * @param {Array<{name:string,title:string,rows:object[]}>} laid from lay()
+   */
+  function groupByProject(laid) {
+    const keep = (tray) => BOARD.includes(tray.name) || ['terminal', 'shut', 'taken'].concat(ASIDE).includes(tray.name);
+    const loose = laid.filter((tray) => !keep(tray)).flatMap((tray) => tray.rows);
+    const keys = [...new Set(loose.map(projectKey))];
+    const groups = keys.map((key) => {
+      const rows = loose.filter((row) => projectKey(row) === key)
+        .sort((a, b) => ((b.unreadAt > 0) - (a.unreadAt > 0)) || (newest(b) - newest(a)));
+      const unread = rows.filter((row) => row.unreadAt > 0).length;
+      const name = projectOf(rows[0]);
+      return { name: `project:${key}`, title: unread ? `${name} · ${unread} 沒讀` : name, rows, at: Math.max(...rows.map(newest)) };
+    }).sort((a, b) => b.at - a.at).map(({ at, ...tray }) => tray);
+    return laid.filter((tray) => BOARD.includes(tray.name) || tray.name === 'terminal').concat(groups, laid.filter((tray) => ['shut', 'taken'].concat(ASIDE).includes(tray.name)));
+  }
+
+  /**
+   * Ctrl+K C: what of the chosen row's project can be put away — its conversations with a tile or in the background
+   * that are not at work, not asking, and hold no piece of work that is not finished with.
+   */
+  function tidyOf(rows, chosen) {
+    if (!chosen || chosen.kind !== 'conv') return [];
+    const project = projectKey(chosen);
+    // At work counts a command of the person's own still running (!npm run dev) and anything left in the background.
+    return rows.filter((row) => row.kind === 'conv' && (row.open || row.kept) && projectKey(row) === project && !atWork(row)
+      && !(row.asking > 0) && !row.job && !row.shell && !(row.tasks > 0));
   }
 
   /**
@@ -134,13 +183,14 @@
     if (!began) return { since, say: '' };
     const { [summary.id]: gone, ...rest } = since;
     const worth = worthTelling({ worked: now - began, focused: focusId === summary.id, open: summary.open });
-    return { since: rest, say: worth ? `Claude 做完了：${summary.name} · ${summary.spaceLabel || `工作區 ${Number(summary.space) || 1}`}` : '' };
+    return { since: rest, say: worth ? `Claude 做完了：${titleOf(summary)} · ${summary.spaceLabel || `工作區 ${Number(summary.space) || 1}`}` : '' };
   }
 
   /** What the list's line says before anything is typed: what Enter will do with this row. @param {string} state from sendState */
   function lineHint(row, state) {
     if (state === 'sending') return '送出中…';
     if (!row) return '';
+    if (row.kind === 'project') return '打「全幹」Enter：每個專案的健檢全排下去';
     if (state === 'lost') return '剛剛那句好像沒送到，按 Enter 再送一次';
     if (state === 'cut') return '那一輪被重新啟動打斷了，按 Enter 把那句再送一次';
     if (row.kind === 'draft') return row.fork ? '接著想聊什麼？　留空按 Enter 改開成一格' : '第一句要問什麼？　留空按 Enter 改開成一格';
@@ -159,5 +209,5 @@
    */
   const emptyLine = (read) => (read ? '沒有符合的對話' : '讀取對話中…');
 
-  return { arrange, resettle, lay, sendState, sendLine, takeLine, lineHint, emptyLine, fleetStep, worthTelling, turnStep, HOLD_MS, LOST_MS, WORTH_MS, TITLES };
+  return { groupByProject, tidyOf, projectOf, arrange, resettle, lay, sendState, sendLine, takeLine, lineHint, emptyLine, fleetStep, worthTelling, turnStep, HOLD_MS, LOST_MS, WORTH_MS, TITLES };
 });

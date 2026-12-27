@@ -37,16 +37,17 @@
       ids: run.map((item) => item.id),
       keep: run.filter((item) => item.run).map((item) => item.id),
       words: wordsOf(run),
+      steps: run.filter((item) => !hidden(item)).length,
       bad: run.filter((item) => item.isError && !hidden(item)).length,
       took: run.reduce((sum, item) => sum + (item.took > 0 ? item.took : 0), 0),
     };
   }
 
-  /** The runs of tool lines in one finished turn. */
-  function runsOf(turn) {
+  /** The runs of tool lines in one turn. @param {number} min a shorter run stands as it is */
+  function runsOf(turn, min) {
     const runs = [];
     let current = [];
-    const close = () => { if (current.filter((item) => !hidden(item)).length >= MIN_RUN) runs.push(current); current = []; };
+    const close = () => { if (current.filter((item) => !hidden(item)).length >= min) runs.push(current); current = []; };
     turn.forEach((item) => {
       if (item.kind === 'tool' && !stands(item)) current = current.concat(item);
       else close();
@@ -58,14 +59,18 @@
   /**
    * @param {object[]} items  the thread, oldest first
    * @param {boolean} busy  the last turn is still at work
+   * @param {{min?:number, going?:boolean}} [how]  going: the turn at work folds too, all but the step it is at (the phone,
+   *   where a screen holds a few lines)
    * @returns {{first:string, ids:string[], keep:string[], words:string, bad:number, took:number}[]}
    */
-  function foldPlan(items, busy) {
+  function foldPlan(items, busy, { min = MIN_RUN, going = false } = {}) {
     const starts = items.map((item, i) => (item.kind === 'user' ? i : -1)).filter((i) => i >= 0);
     const bounds = [0].concat(starts).concat(items.length);
     const turns = bounds.slice(1).map((end, i) => items.slice(bounds[i], end)).filter((turn) => turn.length);
-    const done = busy ? turns.slice(0, -1) : turns;
-    return done.flatMap(runsOf).map(foldOf);
+    const now = busy ? turns[turns.length - 1] || [] : [];
+    const last = now[now.length - 1];
+    const past = !going ? [] : last && last.kind === 'tool' ? now.slice(0, -1) : now;
+    return (busy ? turns.slice(0, -1).concat([past]) : turns).flatMap((turn) => runsOf(turn, min)).map(foldOf);
   }
 
   function foldHtml(fold, open) {
@@ -83,8 +88,9 @@
   /**
    * Keeps a thread's folds in step with its items: rows hidden or kept to their test bar, and one line before
    * each folded run. What the person opened stays open.
+   * @param {{min?:number, going?:boolean, words?:(fold:object)=>string}} [how]  as foldPlan's; words: what a fold's line says
    */
-  function createFolds(thread) {
+  function createFolds(thread, { words, ...how } = {}) {
     let opened = new Set();
     let plan = [];
     let drawn = '';
@@ -95,13 +101,17 @@
       thread.querySelectorAll(':scope > .foldline').forEach((line) => { if (!wanted.has(line.dataset.fold)) line.remove(); });
       thread.querySelectorAll(':scope > .folded, :scope > .barkeep').forEach((row) => row.classList.remove('folded', 'barkeep'));
       plan.forEach((fold) => {
-        const first = rowOf(fold.first);
+        // A run whose beginning is not drawn yet (a long thread draws its end first) has its line over what is.
+        const first = fold.ids.map(rowOf).find(Boolean);
         if (!first) return;
         const open = opened.has(fold.first);
         const html = foldHtml(fold, open);
         const line = thread.querySelector(`:scope > .foldline[data-fold="${CSS.escape(fold.first)}"]`);
         if (!line) first.insertAdjacentHTML('beforebegin', html);
-        else if (line.outerHTML !== html) line.outerHTML = html;
+        else {
+          if (line.nextElementSibling !== first) thread.insertBefore(line, first);
+          if (line.outerHTML !== html) line.outerHTML = html;
+        }
         if (open) return;
         fold.ids.forEach((id) => {
           const row = rowOf(id);
@@ -112,7 +122,7 @@
 
     /** Draws again only when what is folded changed; a reply streaming in costs a string compare. */
     function apply(items, busy, force) {
-      plan = foldPlan(items, busy);
+      plan = foldPlan(items, busy, how).map((fold) => (words ? { ...fold, words: words(fold) } : fold));
       const key = JSON.stringify(plan) + [...opened].join();
       if (key === drawn && !force) return;
       drawn = key;

@@ -42,6 +42,9 @@ test('shares: a row\'s columns take their own widths; fewer than a screen\'s wor
   assert.equal(columnWidths(3, BOX, 2, [0.05])[0], MIN.w);
   const placed = columns(4, BOX, { first: 1, cols: 2, widths: [900, 600, 300, 600] });
   assert.deepEqual(placed.map((r) => [r.x, r.w, r.off]), [[-900, 900, true], [0, 600, false], [600, 300, false], [900, 600, true]]);
+  // A column made narrower leaves room the next one only partly fills: that part is shown, not empty desk.
+  assert.deepEqual(placed.map((r) => r.part), [false, false, false, true]);
+  assert.deepEqual(columns(4, BOX, { first: 0, cols: 2 }).map((r) => r.part), [false, false, false, false], 'even columns: none in part');
 });
 
 test('shares: with uneven columns, focus still brings its column fully into view and moves the row no further', () => {

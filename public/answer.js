@@ -14,7 +14,7 @@
   // Not in sight (a tool line its question stands for), or not of this turn yet (a sentence waiting its turn).
   const passedOver = (item) => (item.kind === 'tool' && item.asked === true) || (item.kind === 'user' && item.queued === true);
   // What a turn ends at: the thread's end, the next thing the person said or ran themselves (a `!` command), a relay or a stop.
-  const endsTurn = (item) => !item || item.kind === 'user' || item.kind === 'line' || item.kind === 'act' || (item.kind === 'tool' && item.own === true);
+  const endsTurn = (item) => !item || item.kind === 'user' || item.kind === 'line' || item.kind === 'handed' || item.kind === 'act' || (item.kind === 'tool' && item.own === true);
 
   /**
    * The thread in the order its turns happened. A sentence said while a turn was at work stands where it
@@ -30,6 +30,15 @@
     const going = new Set(moved.map((item) => item.id));
     return items.filter((item) => !going.has(item.id)).flatMap((item) => [item].concat(moved.filter((one) => one.heardAfter === item.id)));
   }
+
+  /** A sentence still waiting its turn: it waits above the line, not in the thread. */
+  const waiting = (item) => item.kind === 'user' && item.queued === true && !item.unsent;
+
+  /**
+   * The thread as it is drawn: one sentence, then what answered it, then the next. A sentence said while a turn
+   * was at work stands where its own turn began, and one still waiting is not in it yet.
+   */
+  const shownOrder = (items) => inTurnOrder(items).filter((item) => !waiting(item));
 
   /** @param {Array<{id:string, kind:string}>} items a thread, oldest first  @returns {string[]} the ids of the answers */
   function answersOf(thread) {
@@ -51,5 +60,5 @@
     container.querySelectorAll(':scope > .msg.text').forEach((row) => row.classList.toggle('answer', wanted.has(row.dataset.id)));
   }
 
-  return { answersOf, mark };
+  return { answersOf, mark, inTurnOrder, shownOrder, waiting };
 });
