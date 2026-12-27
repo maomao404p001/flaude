@@ -28,6 +28,18 @@
     const meta = doc.querySelector('meta[name="theme-color"]');
     if (meta && found && found.vars && found.vars.bg) meta.setAttribute('content', found.vars.bg);
     drawWall(found || { name });
+    showPicture(found);
+  }
+
+  // A theme with pictures of its own shows its first one over the drawing, filling the screen.
+  function showPicture(found) {
+    const pic = $('phone-pic');
+    if (!pic) return;
+    const file = found && Array.isArray(found.walls) ? found.walls[0] || '' : '';
+    const src = file ? `/api/wallpaper?theme=${encodeURIComponent(found.name)}&file=${encodeURIComponent(file)}` : '';
+    if (pic.dataset.src !== src) { pic.dataset.src = src; if (src) pic.src = src; }
+    pic.hidden = !src;
+    doc.body.classList.toggle('pictured', Boolean(src));
   }
 
   // The theme's own wallpaper (public/wall.js, the drawing the desk shows) behind the list.
