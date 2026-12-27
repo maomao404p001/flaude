@@ -16,6 +16,8 @@
   const ITEM = /^[a-z0-9][a-z0-9-]{0,31}$/;
   const GROUPS = ['left', 'center', 'right'];
   const BUILT_IN = ['workspaces', 'clock', 'day', 'limits', 'inbox', 'models', 'theme'];
+  // Put in the ⋯ menu, not on the bar: used now and then, they took most of its room.
+  const MENU = ['inbox', 'models', 'theme'];
   const PRESET = { left: ['workspaces'], center: ['clock', 'day'], right: ['limits', 'inbox', 'models', 'theme'] };
   const MAX_TEXT = 80;
 
@@ -82,9 +84,22 @@
     function arrange(config) {
       BUILT_IN.forEach((name) => $('bar-off').appendChild(own[name]));
       GROUPS.forEach((group) => config[group].forEach((name) => {
-        if (own[name]) $(`bar-${group}`).appendChild(own[name]);
+        // The less used of the page's own items stand in the ⋯ menu, wherever bar.json puts them.
+        if (own[name]) (MENU.includes(name) && $('more-menu') ? $('more-menu') : $(`bar-${group}`)).appendChild(own[name]);
         else if (config.scripts.includes(name)) load(name, $(`bar-${group}`));
       }));
+      if ($('more')) $('bar-right').appendChild($('more'));
+    }
+
+    // ⋯: opened by a click, closed by a click anywhere else, by Esc, or once one of its items was pressed.
+    const more = $('more');
+    const menu = $('more-menu');
+    if (more && menu) {
+      const set = (open) => { menu.hidden = !open; more.setAttribute('aria-expanded', String(open)); $('bar').classList.toggle('menu-open', open); };
+      more.addEventListener('click', (event) => { event.stopPropagation(); set(menu.hidden); });
+      menu.addEventListener('click', (event) => { if (event.target.closest('button, .can, [role="button"]')) set(false); });
+      doc.addEventListener('click', (event) => { if (!menu.hidden && !menu.contains(event.target)) set(false); });
+      doc.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !menu.hidden) set(false); });
     }
 
     // Until the answer comes, and if it never does, the bar is as the page has it.

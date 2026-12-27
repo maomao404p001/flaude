@@ -1,7 +1,7 @@
 /** The phone's theme menu (public/phonelook.js): its rows, and which theme a choice comes to. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { rowsOf, themeFor, readWalls } = require('../public/phonelook.js');
+const { rowsOf, themeFor, wallFor, readWalls } = require('../public/phonelook.js');
 
 const OWN = { name: 'nord-mine', dark: true, own: true };
 const THEMES = [{ name: 'tokyo-night', dark: true }, { name: 'nord', dark: true }, { name: 'catppuccin-latte', dark: false }];
@@ -22,6 +22,15 @@ test('nothing chosen follows the phone; a theme that is gone does too; one chose
   assert.equal(themeFor('nord', false, THEMES), 'nord');
   assert.equal(themeFor('gone', false, THEMES), 'catppuccin-latte');
   assert.equal(themeFor('nord-mine', true, []), 'nord-mine');
+});
+
+test('a theme with pictures shows its first one until another, or its own drawing, is chosen', () => {
+  const race = { name: 'race', walls: ['a.png', 'b.png'] };
+  assert.equal(wallFor(race, {}), 'a.png');
+  assert.equal(wallFor(race, { race: 'b.png' }), 'b.png');
+  assert.equal(wallFor(race, { race: '' }), '');
+  assert.equal(wallFor(race, { race: 'gone.png' }), 'a.png');
+  assert.equal(wallFor({ name: 'nord' }, {}), '');
 });
 
 test('the wallpapers kept: anything that is not a plain object is none', () => {

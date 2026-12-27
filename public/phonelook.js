@@ -42,6 +42,12 @@
   /** The theme a choice comes to: '' (or one that is gone) is the phone's own light or dark. */
   const themeFor = (choice, prefersDark, themes) => (choice && !themes.length ? choice : pick(choice, prefersDark, themes.length ? themes.map((one) => one.name) : undefined));
 
+  /** The wallpaper of a theme: the one chosen here ('' is the theme's own drawing), else its first picture, if it has any. */
+  function wallFor(theme, walls) {
+    const mine = walls[theme.name];
+    return typeof mine === 'string' && wallsOf(theme).includes(mine) ? mine : (theme.walls || [])[0] || '';
+  }
+
   function readWalls(text) {
     try {
       const kept = JSON.parse(text || '{}');
@@ -70,7 +76,7 @@
     let shown = kept;
     const nameOf = (state) => themeFor(state.theme, dark.matches, themes);
     const theme = () => themes.find((one) => one.name === nameOf(shown)) || { name: nameOf(shown), walls: [] };
-    const wall = () => { const mine = shown.walls[theme().name] || ''; return wallsOf(theme()).includes(mine) ? mine : ''; };
+    const wall = () => wallFor(theme(), shown.walls);
 
     function drawWall() {
       const now = theme();
@@ -87,6 +93,7 @@
       const pic = $('phone-pic');
       if (pic.dataset.src !== src) { pic.dataset.src = src; if (src) pic.src = src; }
       pic.hidden = !src;
+      doc.body.classList.toggle('pictured', Boolean(src));
       doc.querySelector('meta[name="theme-color"]').content = vars.bg;
     }
 
@@ -108,7 +115,7 @@
     let waiting = 0;
     root.addEventListener('resize', () => { clearTimeout(waiting); waiting = setTimeout(draw, 150); });
     dark.addEventListener('change', draw);
-    $('phone-pic').addEventListener('error', () => { $('phone-pic').hidden = true; });
+    $('phone-pic').addEventListener('error', () => { $('phone-pic').hidden = true; doc.body.classList.remove('pictured'); });
     draw();
     refresh().catch(() => undefined);
 
@@ -246,5 +253,5 @@
     return { open, isOpen };
   }
 
-  return { rowsOf, groupOf, themeFor, readWalls, create };
+  return { rowsOf, groupOf, themeFor, wallFor, readWalls, create };
 });

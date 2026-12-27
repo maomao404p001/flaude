@@ -122,7 +122,8 @@
    * projects (`known`, lower case; null until it has been fetched) is offered as the plain 帶去做事.
    */
   function markOffers(container, liveId, known) {
-    container.querySelectorAll('.offer:not(.rep)').forEach((button) => {
+    // A button already used (✓ 已帶到, public/tile.js) keeps what it says.
+    container.querySelectorAll('.offer:not(.rep):not(.done)').forEach((button) => {
       const isNew = button.classList.contains('new');
       const holder = button.closest('[data-id]');
       const live = Boolean(holder) && holder.dataset.id === liveId;

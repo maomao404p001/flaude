@@ -110,6 +110,10 @@
       const words = pillOf({ ...shape(), busy: busy(), thinking: thinking() });
       pill.hidden = !words;
       if (pill.textContent !== words) pill.textContent = words;
+      // Drawn as a small round ↓ (style.css): its words go to the pointer and to a screen reader.
+      const said = words.replace(/^↓\s*/, '');
+      if (pill.title !== said) { pill.title = said; pill.setAttribute('aria-label', said); }
+      pill.classList.toggle('writing', words === '↓ 還在寫');
     }
 
     /** A scroll the page did not make is his: it decides the mode before anything is drawn over it. */

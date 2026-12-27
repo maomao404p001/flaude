@@ -472,3 +472,17 @@ pre.bad :is(.j-key, .j-str, .j-num, .j-p) { color: inherit; }
 .pik .piks.work .tlive i { animation: tool-sweep 1.3s var(--ease-out) infinite; }
 .pik .piks.ready { color: var(--green); }
 .pik .pikd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--dim); font-size: calc(12px * var(--z)); line-height: 1.6; }
+
+/* ---- Simpler desk (desktop only: the phone page keeps its own way) ---- */
+
+/* A command's output waits behind its line: a click on the line opens it (the details), and the output with it.
+   What failed stays in sight: that is where the reason is. */
+body:not(.phone) .msg.toolrow > details.tool:not([open]) ~ pre.to:not(.bad) { display: none; }
+/* A sentence said from the phone: a small 📱 before it, not a line of its own. */
+body:not(.phone) .msg.user.phone::before { content: "📱"; display: inline; margin: 0 .4em 0 0; font-size: .85em; }
+/* 已帶到: the 帶去做事 button itself says so (public/tile.js), so the separate line is not drawn. */
+body:not(.phone) .msg.line:has(> [data-carried]) { display: none; }
+.offer.done { color: var(--green); border-color: color-mix(in srgb, var(--green) 60%, transparent); cursor: pointer; }
+.offer.done:hover { background: color-mix(in srgb, var(--green) 12%, transparent); }
+.offer.done kbd { display: none; }
+.offerp:has(> .offer.done) > .offer.new { display: none; }

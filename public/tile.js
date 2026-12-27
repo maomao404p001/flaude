@@ -272,7 +272,7 @@
     /** The empty line says what Enter would do when that is not the usual thing. */
     function drawPlaceholder() {
       const lost = lostSentence();
-      const words = work.placeholder() || picks.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : summary && summary.hint ? `${summary.hint}　　Tab 帶入` : summary && !summary.chat ? WORK_LINE : '說點什麼');
+      const words = work.placeholder() || picks.placeholder() || (lost ? (lost.cut ? '上一輪被重新啟動打斷了，按 Enter 把那句再送一次' : '上一句沒送到，按 Enter 再送一次') : summary && summary.hint ? `${summary.hint}　　Tab 帶入` : summary && !summary.chat && doc.activeElement === input ? WORK_LINE : '說點什麼');
       if (input.placeholder !== words) input.placeholder = words;
     }
 
@@ -387,6 +387,31 @@
       root.FlaudeOffer.markOffers(thread, live ? live.id : '', null);
       root.FlaudeOffer.markReports(thread);
       if (live && live.name) offers.names().then((known) => root.FlaudeOffer.markOffers(thread, live.id, known), () => {});
+      markCarried(thread);
+    }
+
+    /**
+     * 帶去做事 once pressed: its button says ✓ 已帶到 <project> → and opens the work conversation, in place of the
+     * line 已帶到 under it (hidden by prose.css when it names where it went).
+     */
+    function markCarried(thread) {
+      order.forEach((key, i) => {
+        const line = items[key];
+        if (line.kind !== 'line' || !line.to) return;
+        const from = order.slice(0, i).reverse().map((one) => items[one]).find((one) => one.kind === 'text' || one.kind === 'user');
+        if (!from || from.kind !== 'text') return;
+        const button = thread.querySelector(`[data-id="${CSS.escape(from.id)}"] .offer:not(.rep):not(.new)`);
+        if (!button) return;
+        const name = (/^已帶到 (.+) 做事$/.exec(line.text) || [])[1] || '';
+        const words = `✓ 已帶到 ${name} →`;
+        button.classList.add('done');
+        button.classList.remove('live');
+        button.disabled = false;
+        button.dataset.to = line.to;
+        button.title = '打開那一場做事的對話';
+        const label = button.querySelector('.ow');
+        if (label && label.textContent !== words) label.textContent = words;
+      });
     }
 
     function setItems(all) {
@@ -768,6 +793,8 @@
       const reportButton = event.target.closest('.offer.rep.live');
       if (reportButton) { offers.report(reportButton.dataset.say); return; }
       if (event.target.closest('.outs')) { doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', code: 'KeyJ', altKey: true, bubbles: true, cancelable: true })); return; }
+      const carried = event.target.closest('.offer.done');
+      if (carried) { if (carried.dataset.to) offers.open(carried.dataset.to); return; }
       if (event.target.closest('.offer.live.new')) { offers.fresh(id); return; }
       if (event.target.closest('.offer.live')) { offers.carry(id); return; }
       const waiting = event.target.closest('.qmv .qgo, .qmv .qx');
@@ -803,6 +830,9 @@
     }
 
     input.addEventListener('keydown', onKey);
+    // Ctrl+Enter's line shows only while the line is the one typed in.
+    input.addEventListener('focus', () => drawPlaceholder());
+    input.addEventListener('blur', () => drawPlaceholder());
     const work = root.FlaudeTileWork.create(doc, { box: q('.box .col'), input, id, get, post, onNotice, fit, plain: () => pics.length === 0 && !quote,
       summary: () => summary, items: () => order.map((key) => items[key]), redraw: (ask) => drawItem(ask.id) });
     const picks = root.FlaudePicks.create({ el, bar: q('.trybar'), out: q('.outbar'), input, id, post, onNotice, summary: () => summary, items: () => order.map((key) => items[key]) });
