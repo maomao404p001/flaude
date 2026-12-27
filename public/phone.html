@@ -42,11 +42,13 @@
     <div id="composer">
       <div id="quote-chip" hidden><span id="quote-text"></span><button type="button" id="quote-drop" aria-label="不帶這一段">×</button></div>
       <div id="pics" aria-label="要一起送的圖" hidden></div>
+      <div id="voice-bar" role="status" hidden><button type="button" id="voice-no">取消</button><i class="voice-dot"></i><span id="voice-say"></span><button type="button" id="voice-ok">完成</button></div>
       <div class="line-row">
         <button type="button" id="add-pic" class="round" aria-label="加圖片或檔案"></button>
         <input type="file" id="pic-input" accept="image/*" multiple hidden>
         <input type="file" id="file-input" multiple hidden>
         <textarea id="say" rows="1" placeholder="說點什麼" aria-label="要說的話"></textarea>
+        <button type="button" id="mic" class="round" aria-label="用說的"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></button>
         <button type="button" id="stop" class="round" aria-label="停下來" hidden></button>
         <button type="button" id="send" class="round" aria-label="送出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6"/></svg></button>
       </div>
@@ -133,6 +135,7 @@
 <script src="/phonecard.js"></script>
 <script src="/phonepics.js"></script>
 <script src="/phoneout.js"></script>
+<script src="/phonevoice.js"></script>
 <script src="/phonethread.js"></script>
 <script src="/phonelook.js"></script>
 <script src="/phonepush.js"></script>

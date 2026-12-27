@@ -10,6 +10,7 @@ const { createStore } = require('./lib/store');
 const { createOthers } = require('./lib/others');
 const { createWorkspace } = require('./lib/workspace');
 const { createTermSay, appLinkOf } = require('./lib/termsay');
+const { createVoice } = require('./lib/voice');
 const { createSessions } = require('./lib/sessions');
 const { createRunning } = require('./lib/running');
 const { createTakeover } = require('./lib/takeover');
@@ -113,7 +114,7 @@ const REPORT_BODY = 1200 * 1024;
 const HTMLMCP = path.join(__dirname, 'lib', 'htmlmcp.js');
 // Ollama comes and goes: looked for again this often, for the conversations started after.
 const LOCAL_LOOK_MS = 60000;
-const BIG = { '/api/upload': SEND_BODY, '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
+const BIG = { '/api/voice': SEND_BODY, '/api/upload': SEND_BODY, '/api/send': SEND_BODY, '/api/termsay': SEND_BODY, '/api/tries/idea': SEND_BODY, '/api/wallpaper': WALL_BODY, '/tool/html': TOOL_BODY, '/tool/act': TOOL_BODY, '/api/html/report': REPORT_BODY };
 const SETUP_HELP = {
   missing: '這台電腦還沒裝 Claude Code：在終端機執行 npm install -g @anthropic-ai/claude-code，再執行 claude auth login 登入',
   login: 'Claude Code 還沒登入：在終端機執行 claude auth login',
@@ -400,6 +401,7 @@ function create(opts) {
   const newWall = opts.newProjects || { walled: false, roots: [] };
   const newGate = createGate({ walled: newWall.walled === true, roots: newWall.roots || [] });
   // A phone paired with this desk (lib/phone.js); its own port only when <data>/remote.json turned it on (server.js read it).
+  const voice = opts.voice || createVoice();
   const termSay = createTermSay({ holder: (target) => workspace.heldOutside(target) });
   phone = createPhone({ dataDir: opts.dataDir, config: opts.remote, emit, projects: () => projects.list(), dispatch, knock: opts.knock,
     page: (res, pathname) => serveStatic(res, page, pathname), bodyCap: (pathname) => BIG[pathname] });
@@ -778,6 +780,8 @@ function create(opts) {
     if (tries) return sendJson(res, tries.status, tries.json);
     if (pathname === '/api/send') return send(res, body);
     if (pathname === '/api/upload') return upload(res, body);
+    // Said into the phone: the words of a recording (lib/voice.js).
+    if (pathname === '/api/voice') return voice.words(body).then((done) => sendJson(res, done.ok ? 200 : 422, done.ok ? { text: done.text } : { error: done.error }));
     // A conversation running in a terminal (tmux): the words typed into it there (lib/termsay.js).
     if (pathname === '/api/termsay') return termSay.say(String(body.id || ''), body.text).then((done) => sendJson(res, done.ok ? 200 : 409, done));
     if (pathname === '/api/termstop') return termSay.stop(String(body.id || '')).then((done) => sendJson(res, done.ok ? 200 : 409, done));

@@ -158,7 +158,7 @@
 
 .b-li { display: flex; gap: .7em; margin-bottom: .25em; }
 .b-li + .blk:not(.b-li) { margin-top: .9em; }
-.b-li .mk { flex: none; min-width: 1.2em; color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
+.b-li .mk { flex: none; align-self: flex-start; padding: 0; line-height: inherit; justify-content: flex-end; min-width: 1.2em; color: var(--dim); font-variant-numeric: tabular-nums; text-align: right; }
 .b-li .lb { flex: 1; min-width: 0; }
 .b-li .sub { color: var(--mid); padding-left: 1.2em; position: relative; }
 .b-li .sub.dot::before { content: "–"; position: absolute; left: 0; color: var(--faint); }
