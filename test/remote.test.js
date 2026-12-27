@@ -275,6 +275,26 @@ test('a paired phone: a new work tile on the Flaude workspace chosen, or the one
   } finally { t.stop(); }
 });
 
+test('a paired phone copies a theme and adds a wallpaper; a name that is a path, or what is not a picture, is refused', async () => {
+  const t = await paired(await boot());
+  try {
+    const copied = await phone(t, 'POST', '/api/theme/copy', { body: { name: 'nord' } });
+    assert.equal(copied.status, 200, copied.text);
+    assert.equal(copied.json.name, 'nord-mine');
+    const data = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    const added = await phone(t, 'POST', '/api/wallpaper', { body: { theme: 'nord', type: 'image/png', data } });
+    assert.equal(added.status, 200, added.text);
+    const listed = (await phone(t, 'GET', '/api/themes')).json.themes;
+    assert.ok(listed.some((one) => one.name === 'nord-mine' && one.own));
+    assert.ok(listed.find((one) => one.name === 'nord').walls.includes(added.json.file));
+    assert.equal((await phone(t, 'GET', `/api/wallpaper?theme=nord&file=${added.json.file}`)).status, 200);
+    assert.equal((await phone(t, 'POST', '/api/theme/copy', { body: { name: '../../x' } })).status, 400);
+    assert.equal((await phone(t, 'POST', '/api/wallpaper', { body: { theme: '../x', type: 'image/png', data } })).status, 400);
+    assert.equal((await phone(t, 'POST', '/api/wallpaper', { body: { theme: 'nord', type: 'text/html', data } })).status, 400);
+    assert.equal((await phone(t, 'POST', '/api/wallpaper', { body: { theme: 'nord' } })).status, 403);
+  } finally { t.stop(); }
+});
+
 test('a paired phone reads files through the same wall, and never the secrets or the pairing files', async () => {
   const t = await paired(await boot());
   try {

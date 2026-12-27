@@ -13,45 +13,6 @@
   const escapeText = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const PAGE = { 'X-Flaude': 'page' };
 
-  // The theme: one picked on this phone (kept in its own browser, as the desk keeps its own), or, until one
-  // is picked, the phone's own light or dark.
-  const THEME_KEY = 'flaude.phone.theme';
-  const dark = root.matchMedia('(prefers-color-scheme: dark)');
-  const picked = () => { try { return localStorage.getItem(THEME_KEY) || ''; } catch { return ''; } };
-  const systemTheme = () => (dark.matches ? 'tokyo-night' : 'catppuccin-latte');
-  let themeList = [];
-  function theme() {
-    const mine = picked();
-    const name = mine && (!themeList.length || themeList.some((one) => one.name === mine)) ? mine : systemTheme();
-    doc.documentElement.dataset.theme = name;
-    const found = themeList.find((one) => one.name === name);
-    const meta = doc.querySelector('meta[name="theme-color"]');
-    if (meta && found && found.vars && found.vars.bg) meta.setAttribute('content', found.vars.bg);
-    drawWall(found || { name });
-  }
-
-  // The theme's own wallpaper (public/wall.js, the drawing the desk shows) behind the list.
-  const WALL_VARS = ['desk', 'bg', 'soft', 'line', 'faint', 'fg', 'mid', 'dim', 'accent', 'ask', 'red', 'yellow', 'green'];
-  function drawWall(found) {
-    const canvas = $('phone-wall');
-    if (!canvas || !root.FlaudeWall) return;
-    const seen = root.getComputedStyle(doc.documentElement);
-    const vars = Object.fromEntries(WALL_VARS.map((key) => [key, seen.getPropertyValue(`--${key}`).trim()]));
-    const w = root.innerWidth;
-    const h = root.innerHeight;
-    const scale = Math.min(2, root.devicePixelRatio || 1);
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    const isDark = found.dark === undefined ? seen.colorScheme !== 'light' : found.dark;
-    root.FlaudeWall.paint(ctx, root.FlaudeWall.styleFor(found), vars, isDark, w, h);
-  }
-  let wallTimer = 0;
-  root.addEventListener('resize', () => { clearTimeout(wallTimer); wallTimer = setTimeout(theme, 150); });
-  theme();
-  dark.addEventListener('change', theme);
-
   async function call(url, options = {}) {
     const res = await fetch(url, { ...options, headers: { ...PAGE, ...(options.headers || {}) } });
     // Signed out on the desk, or never paired: the page that says how to pair.
@@ -62,6 +23,7 @@
   }
   const get = (url) => call(url);
   const post = (url, body) => call(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const look = root.FlaudePhoneLook.create(doc, { get, post });
 
   let notice = 0;
   function onNotice(text) {
@@ -594,21 +556,8 @@
   });
   $('pick-acts').addEventListener('click', (event) => { const button = event.target.closest('[data-pick]'); if (button && !button.disabled) pickDo(button.dataset.pick); });
   $('list-pick').addEventListener('click', () => pickFilter(lastAll));
-  // The theme menu, top right of the list: 跟著手機 and every theme the desk has, the one in use ticked.
-  async function pickTheme() {
-    try { themeList = (await get('/api/themes')).themes || []; } catch (err) { onNotice(err.message); return; }
-    const mine = picked();
-    const use = (name) => { try { if (name) localStorage.setItem(THEME_KEY, name); else localStorage.removeItem(THEME_KEY); } catch { /* used now, not remembered */ } theme(); };
-    const inUse = (name) => (mine ? name === doc.documentElement.dataset.theme : false);
-    card.open({
-      title: '配色',
-      note: '只記在這支手機上。',
-      actions: [{ label: `跟著手機的深淺色${mine ? '' : '　✓ 使用中'}`, run: () => use('') }]
-        .concat(themeList.map((one) => ({ label: `${one.name}${one.own ? '（自己的）' : ''} · ${one.dark ? '暗' : '亮'}${inUse(one.name) ? '　✓ 使用中' : ''}`, run: () => use(one.name), swatch: (one.vars ? ['bg', 'fg', 'accent', 'green', 'yellow', 'red'].map((key) => one.vars[key]) : []) }))),
-    });
-  }
-  $('theme-pick').addEventListener('click', pickTheme);
-  get('/api/themes').then((data) => { themeList = data.themes || []; theme(); }).catch(() => {});
+  // The theme menu, top right of the list, as the desk's Alt+T (public/phonelook.js).
+  $('theme-pick').addEventListener('click', look.open);
   $('tabs').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-tab]');
     if (!button || button.disabled) return;

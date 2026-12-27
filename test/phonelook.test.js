@@ -1,0 +1,27 @@
+/** The phone's theme menu (public/phonelook.js): its rows, and which theme a choice comes to. */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { rowsOf, themeFor, readWalls } = require('../public/phonelook.js');
+
+const THEMES = [{ name: 'tokyo-night', dark: true }, { name: 'nord', dark: true }, { name: 'catppuccin-latte', dark: false }];
+const kinds = (rows) => rows.map((row) => (row.kind === 'theme' ? row.theme.name : row.kind));
+
+test('the menu: follow the phone first, the themes, then what can be done; typing leaves only the themes that match', () => {
+  assert.deepEqual(kinds(rowsOf(THEMES, '')), ['follow', 'tokyo-night', 'nord', 'catppuccin-latte', 'copy', 'wall']);
+  assert.deepEqual(kinds(rowsOf(THEMES, 'nor')), ['nord']);
+  assert.deepEqual(kinds(rowsOf(THEMES, '亮')), ['catppuccin-latte']);
+  assert.deepEqual(kinds(rowsOf(THEMES, 'zzz')), []);
+});
+
+test('nothing chosen follows the phone; a theme that is gone does too; one chosen is believed until the list comes', () => {
+  assert.equal(themeFor('', true, THEMES), 'tokyo-night');
+  assert.equal(themeFor('', false, []), 'catppuccin-latte');
+  assert.equal(themeFor('nord', false, THEMES), 'nord');
+  assert.equal(themeFor('gone', false, THEMES), 'catppuccin-latte');
+  assert.equal(themeFor('nord-mine', true, []), 'nord-mine');
+});
+
+test('the wallpapers kept: anything that is not a plain object is none', () => {
+  assert.deepEqual(readWalls('{"nord":"a.png"}'), { nord: 'a.png' });
+  ['', 'x', '[]', 'null', '3'].forEach((bad) => assert.deepEqual(readWalls(bad), {}));
+});

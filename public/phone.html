@@ -21,6 +21,7 @@
 </head>
 <body class="phone">
 <canvas id="phone-wall" aria-hidden="true"></canvas>
+<img id="phone-pic" alt="" hidden>
 <main id="views">
   <section id="view-list" class="view">
     <header class="top"><button type="button" id="list-pick" class="title-pick" aria-label="要看哪些對話"><span id="list-title">全部</span><i class="caret"></i></button><button type="button" id="pick-mode" class="pick-mode">選取</button><button type="button" id="theme-pick" class="theme-pick" aria-label="換配色"><i></i></button></header>
@@ -67,7 +68,7 @@
       <p>這支手機配對在你電腦上的 Flaude。它能看你的對話和檔案，也能叫 Claude 在那台電腦上做事。</p>
       <p>要登出這支手機，或看還有哪些手機配對著：在電腦上按 <kbd>Alt+Shift+M</kbd>。</p>
       <p>手機上不能做的：跑 ! 指令、存檔、建資料夾、換權限模式、一律允許、改設定。這些在電腦上做。</p>
-      <p>要換顏色：按清單右上角的圓點。選好的配色只記在這支手機上。</p>
+      <p>要換顏色：按清單右上角的圓點。選好的配色只記在這支手機上；複製的配色和放上去的桌布存在電腦裡，電腦上也看得到。</p>
     </div>
   </section>
 </main>
@@ -92,6 +93,20 @@
     <div id="card-body"></div>
   </div>
 </div>
+<div id="look" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-label="配色">
+    <span class="cap">配色</span>
+    <div class="line"><span class="prompt">/</span><input id="look-find" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="search" placeholder="找一個配色" aria-label="找配色"></div>
+    <div id="look-rows"></div>
+    <div id="look-note" role="status" hidden></div>
+    <input id="look-file" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+    <div id="look-foot">
+      <span id="look-walls"><button type="button" id="look-prev" aria-label="上一張桌布">‹</button><span id="look-wall-at"></span><button type="button" id="look-next" aria-label="下一張桌布">›</button></span>
+      <button type="button" id="look-back">還原</button>
+      <button type="button" id="look-keep">就用這個</button>
+    </div>
+  </div>
+</div>
 <script src="/md.js"></script>
 <script src="/diff.js"></script>
 <script src="/asking.js"></script>
@@ -111,6 +126,7 @@
 <script src="/phoneface.js"></script>
 <script src="/phonecard.js"></script>
 <script src="/phonethread.js"></script>
+<script src="/phonelook.js"></script>
 <script src="/phonepush.js"></script>
 <script src="/phone.js"></script>
 </body>
