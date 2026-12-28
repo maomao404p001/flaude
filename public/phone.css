@@ -406,3 +406,23 @@ body.pic-editing { overflow: hidden; }
 #pic-edit .pe-tools { justify-content: space-around; padding-bottom: 10px; }
 #pic-edit .pe-tools button { flex: 1; min-height: 48px; border-radius: 12px; font-size: calc(14px * var(--z)); }
 #pic-edit .pe-tools button.on { background: #2f2f2f !important; color: #fff; font-weight: 600; }
+
+/* 用量 at the top of 更多 (public/phoneusage.js): the 5-hour window and the week, as the desk's bar shows them. */
+#usage { margin: 4px 0 18px; padding: 14px 16px; border-radius: 14px; background: color-mix(in srgb, var(--fg) 5%, transparent); color: var(--fg); }
+#usage .utitle { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-weight: 600; }
+#usage .uacct { color: var(--mid); font-size: calc(13px * var(--z)); font-weight: 400; }
+#usage .urow { margin: 10px 0 14px; }
+#usage .uhead { display: flex; justify-content: space-between; align-items: baseline; }
+#usage .upct { font-variant-numeric: tabular-nums; font-weight: 600; }
+#usage .ubar { position: relative; height: 8px; margin: 6px 0 5px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--fg) 12%, transparent); }
+#usage .ubar i { position: absolute; inset: 0; background: var(--green); transform-origin: left; transform: scaleX(0); transition: transform .8s ease-out; }
+#usage .ubar s { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--fg); opacity: .55; }
+#usage .ahead .ubar i, #usage .yellow .ubar i { background: #e5a50a; }
+#usage .red .ubar i, #usage .out .ubar i { background: #e5484d; }
+#usage .red .upct, #usage .out .upct { color: #e5484d; }
+#usage .unknown .upct, #usage .usub, #usage .uage { color: var(--mid); }
+#usage .usub { font-size: calc(13px * var(--z)); }
+#usage .unote { margin: 6px 0; font-size: calc(13px * var(--z)); }
+#usage .unote.out { color: #e5484d; }
+#usage .uage { margin: 8px 0 0; font-size: calc(12px * var(--z)); }
+#usage .uage.stale { color: #e5a50a; }

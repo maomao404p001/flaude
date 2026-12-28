@@ -45,6 +45,8 @@
   const rowOf = (id) => convs[id] || rows.find((one) => one.id === id) || null;
 
   const card = root.FlaudePhoneCard.createCard(doc);
+  // How much of the subscription is used, at the top of 更多 (public/phoneusage.js).
+  const usage = root.FlaudePhoneUsage ? root.FlaudePhoneUsage.create(doc) : { set() {}, setRests() {} };
   const talk = root.FlaudePhoneThread.create(doc, { get, post, card, onNotice, rowOf, carry: (chatId, name, where) => carryToWork(chatId, name, where) });
 
   function show(next) {
@@ -497,11 +499,14 @@
         }
       }
       convs = data.convs || {}; items = data.items || {}; files = data.files || {}; drawList(); loadList();
+      usage.set(data.limits, data.rests || {});
       // A conversation opened before the snapshot came (from a notice): its whole thread, if the desk has it open.
       const open = talk.current();
       if (open && items[open]) talk.onItems(open, items[open]); else talk.onBack();
     },
     workspace(data) { if (data.files) files = data.files; },
+    limits(data) { usage.set(data); },
+    rests(data) { usage.setRests(data); },
     // A session in a terminal or the Claude app started or stopped working: the list reads it again.
     outside() { clearTimeout(outsideLook); outsideLook = setTimeout(loadList, 300); },
     conv(summary) { if (!summary) return; convs = { ...convs, [summary.id]: summary }; drawList(); talk.onConv(summary); },

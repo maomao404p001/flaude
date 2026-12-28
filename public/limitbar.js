@@ -138,11 +138,11 @@
       el.dataset.tipText = (account ? `現在用帳號 ${account}。` : '') + (notes.length ? `記得：${noteWords(notes)}。` : '') + tipOf(lines, now());
       const at = saidAt(lines);
       el.classList.toggle('stale', Boolean(at) && now() - at > STALE_MS);
-      if (!veil.hidden) doc.getElementById('limits-body').innerHTML = sheetHtml(lines, rests, now(), notes);
+      if (!veil.hidden) veil.querySelector('#limits-body').innerHTML = sheetHtml(lines, rests, now(), notes);
     }
 
     function open() {
-      doc.getElementById('limits-body').innerHTML = sheetHtml(linesOf(limits, now()), rests, now(), (limits && limits.notes) || []);
+      veil.querySelector('#limits-body').innerHTML = sheetHtml(linesOf(limits, now()), rests, now(), (limits && limits.notes) || []);
       veil.hidden = false;
       onOpen();
       veil.querySelector('.sheet').focus();
