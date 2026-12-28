@@ -18,6 +18,25 @@ npx github:Jeffrey0117/flaude
 > Flaude 是非官方專案，與 Anthropic 沒有關係，也沒有獲得其背書。Claude 與 Claude Code 是 Anthropic 的。
 > Flaude 不提供 Claude：你自己裝好 Claude Code、用自己的帳號登入，Flaude 只是把同一個 `claude` 指令搬到網頁上用。
 
+## 這個 fork 的修改
+
+這是 [Jeffrey0117/flaude](https://github.com/Jeffrey0117/flaude) 的 fork，Flaude 本身是 Jeffrey0117 做的。這個 fork 由 [@maomao404p001](https://github.com/maomao404p001) 維護，加上了下面這些功能：
+
+**手機**（2026-12-18 到 12-20）
+- 手機介面改成聊天 App 的樣子，串起終端機和 Claude App 的對話
+- 清單左滑標為已讀、右滑釘選，長按跳出像 LINE 一樣的預覽，可以重新命名
+- 清單右上角「選取」，一次選多個對話放回、關閉、已讀或刪除
+- 配色選單和主題桌布，選好的配色記在這支手機上
+- 對話裡的 ＋ 可以傳圖片和檔案
+- 可以對終端機裡的對話說話
+- ＋ 開聊天；聊天時回「要」，就自動帶去做事
+- 通知點了直接跳到對的地方（Claude App 的對話跳 App，Flaude 的對話打開並準備好回覆）
+
+**電腦**
+- 背景面板：在跑的對話、程式、服務集中在一處，能打開、暫停、停止
+- 清單標出對話在桌面的哪個工作區、哪個螢幕
+- 清單排序統一為：在跑 → 沒讀 → 讀過，各組新的在前
+
 ## 三十秒看完
 
 ![空工作區上的 FLAUDE 大字、歡迎畫面、串流回答、配色選單一路換過去、收件匣裡不開對話直接回一句、把聊天帶去做事](assets/demo.gif)
