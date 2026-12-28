@@ -77,8 +77,23 @@ test('sessions: a turn delivered by a machine is not what the person asked: not 
 });
 
 test('sessions: summary — title is the first thing typed, turns and baggage as the status line counts them', () => {
-  assert.deepEqual(summarize(ROWS), { title: '幫我看一下部署為什麼失敗', cwd: 'C:\\proj', turns: 3, baggage: 62005, level: 'ok' });
-  assert.deepEqual(summarize([]), { title: '', cwd: '', turns: 0, baggage: 0, level: 'ok' });
+  assert.deepEqual(summarize(ROWS), { title: '幫我看一下部署為什麼失敗', given: '', cwd: 'C:\\proj', turns: 3, baggage: 62005, level: 'ok' });
+  assert.deepEqual(summarize([]), { title: '', given: '', cwd: '', turns: 0, baggage: 0, level: 'ok' });
+});
+
+test('sessions: a sentence typed while Claude was at work (a queued command) is shown where it was said', () => {
+  const queued = { type: 'attachment', attachment: { type: 'queued_command', commandMode: 'prompt', prompt: '手機上傳的那句' } };
+  const items = transcriptItems(ROWS.slice(0, 4).concat(queued, ROWS.slice(4)));
+  assert.deepEqual(items.filter((it) => it.kind === 'user').map((it) => it.text).slice(0, 2), ['幫我看一下部署為什麼失敗\n第二行', '手機上傳的那句']);
+  const pasted = { type: 'attachment', attachment: { ...queued.attachment, prompt: '<pasted_content id="x1">\n貼上的字\n</pasted_content id="x1">' } };
+  assert.equal(transcriptItems([pasted])[0].text, '貼上的字');
+  assert.equal(transcriptItems([{ ...queued, isSidechain: true }]).length, 0);
+});
+
+test('sessions: a name given in Claude Code (/rename) is read, the latest one; none given leaves it empty', () => {
+  const renamed = ROWS.concat([{ type: 'custom-title', customTitle: '圖片轉電腦桌布' }, { type: 'custom-title', customTitle: 'Flaude-msi-優化' }]);
+  assert.equal(summarize(renamed).given, 'Flaude-msi-優化');
+  assert.equal(summarize(ROWS.concat([{ type: 'custom-title', customTitle: '   ' }])).given, '');
 });
 
 test('sessions: a transcript becomes the items of the page, tool results attached, subagents and relay sentences left out', () => {

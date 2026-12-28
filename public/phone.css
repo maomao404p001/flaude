@@ -370,3 +370,33 @@ body.phone .lk.do { margin-top: 0; box-shadow: none; }
 #voice-bar[data-state="failed"] .voice-dot { display: none; }
 /* An iPhone blurs what stands right under its status bar. */
 #view-thread .top { padding-top: calc(env(safe-area-inset-top) + 10px); }
+
+/* Editing a picture before it is sent (public/phoneedit.js): over the whole screen, the picture in the middle. */
+#pics .shot[data-edit] { cursor: pointer; }
+#pics .shot[data-edit]::after { content: "✎"; position: absolute; left: 3px; bottom: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 12px; line-height: 20px; text-align: center; pointer-events: none; }
+#pics .shot.edited::after { background: var(--accent); }
+body.pic-editing { overflow: hidden; }
+#pic-edit { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #111; color: #eee; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#pic-edit[hidden] { display: none; }
+#pic-edit button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+#pic-edit button:disabled { opacity: .35; }
+#pic-edit .pe-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
+#pic-edit .pe-top button { min-height: 44px; padding: 0 12px; font-size: calc(15px * var(--z)); }
+#pic-edit .pe-title { font-weight: 600; }
+#pic-edit .pe-done { border-radius: 999px; background: var(--accent) !important; color: #fff !important; font-weight: 600; }
+#pic-edit .pe-stage { position: relative; flex: 1; min-height: 0; }
+#pic-edit .pe-stage canvas { position: absolute; inset: 0; touch-action: none; }
+#pic-edit .pe-text { display: flex; gap: 8px; padding: 8px 12px; }
+#pic-edit .pe-text[hidden] { display: none; }
+#pic-edit .pe-text input { flex: 1; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid #444; border-radius: 10px; background: #222; color: #fff; font-size: 16px; }
+#pic-edit .pe-text button { padding: 0 14px; border-radius: 10px; background: #333; }
+#pic-edit .pe-row { display: flex; align-items: center; gap: 10px; padding: 6px 12px; }
+#pic-edit .pe-colors > span { display: flex; flex: 1; gap: 10px; }
+#pic-edit .pe-colors > span[hidden] { display: none; }
+#pic-edit [data-color] { width: 30px; height: 30px; border-radius: 50%; background: var(--c) !important; border: 2px solid #555 !important; }
+#pic-edit [data-color].on { border-color: #fff !important; box-shadow: 0 0 0 2px var(--c); }
+#pic-edit .pe-crop-acts button, #pic-edit .pe-size { min-height: 36px; padding: 0 12px; border-radius: 999px; background: #2a2a2a !important; font-size: calc(13px * var(--z)); white-space: nowrap; }
+#pic-edit [data-pe="undo"] { width: 40px; height: 40px; border-radius: 50%; background: #2a2a2a !important; font-size: 20px; }
+#pic-edit .pe-tools { justify-content: space-around; padding-bottom: 10px; }
+#pic-edit .pe-tools button { flex: 1; min-height: 48px; border-radius: 12px; font-size: calc(14px * var(--z)); }
+#pic-edit .pe-tools button.on { background: #2f2f2f !important; color: #fff; font-weight: 600; }
