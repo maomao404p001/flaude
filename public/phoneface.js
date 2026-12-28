@@ -80,7 +80,7 @@
     if (!row) return { work: false, word: '', place: '', hint: '說點什麼' };
     if (row.chat) return { work: false, word: '聊天', place: '', hint: '聊點什麼' };
     const place = placeOf(row);
-    return { work: true, word: '做事', place, hint: place ? `叫它在 ${place} 做什麼` : '叫它做什麼' };
+    return { work: true, word: '做事', place, hint: '叫它做什麼' };
   }
 
   const foldersOf = (row) => String(row.cwd || '').split(/[\\/]/).filter(Boolean);
