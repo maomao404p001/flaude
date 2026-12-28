@@ -46,13 +46,6 @@
 
     const pics = root.FlaudePhonePics.create(doc, { card, onNotice, line });
 
-    // Said instead of typed: the words come into the line of the conversation they were said in, to be sent by him.
-    const voice = root.FlaudePhoneVoice.create(doc, { post, onNotice, conv: () => id, onText: (conv, text) => {
-      if (conv === id) { setLine(root.FlaudePhoneVoice.joined(line.value, text)); return; }
-      drafts.set(conv, { text: root.FlaudePhoneVoice.joined(drafts.get(conv).text, text) });
-      onNotice(`剛才說的字放在「${Face.subjectOf(rowOf(conv)) || '對話'}」的輸入框裡`);
-    } });
-
     const store = Out.createStore(root.localStorage);
     const drafts = Out.createDrafts(store);
     const out = Out.createOut({ store, onChange: onOut, onDone: pics.release,
@@ -232,7 +225,6 @@
     setInterval(refresh, TERM_LOOK_MS);
 
     async function open(next) {
-      if (next !== id) voice.leave();
       id = next;
       pics.show(id);
       const draft = drafts.get(id);

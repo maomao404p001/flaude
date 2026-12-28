@@ -353,20 +353,3 @@ body.phone .lk.do { margin-top: 0; box-shadow: none; }
 /* A file going along with the next sentence: its name, where a picture shows itself. */
 #pics .shot.file { display: flex; align-items: center; width: auto; max-width: 200px; padding: 0 30px 0 10px; }
 #pics .shot.file b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: calc(12.5px * var(--z)); }
-
-/* Said instead of typed. In an empty line the microphone stands where the send button does; recording takes the line's place. */
-#mic { display: none; position: relative; order: 1; width: 40px; height: 40px; margin: 0 7px 7px -51px; }
-#mic::after { content: ""; position: absolute; inset: -7px; }
-#mic svg { width: 24px; height: 24px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#composer:has(#say:placeholder-shown):has(#pics[hidden]):has(#quote-chip[hidden]) #send { display: none; }
-#composer:has(#say:placeholder-shown):has(#pics[hidden]):has(#quote-chip[hidden]) #mic { display: grid; }
-#composer.voicing .line-row { display: none; }
-#voice-bar { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 6px; border: 1px solid var(--accent); border-radius: 27px; background: var(--soft); }
-#voice-bar[hidden] { display: none; }
-#voice-bar button { flex: none; min-width: 64px; min-height: 44px; padding: 0 14px; border-radius: 22px; color: var(--mid); }
-#voice-bar #voice-ok { background: var(--accent); color: var(--bg); font-weight: 600; }
-#voice-say { flex: 1; min-width: 0; font-size: calc(14px * var(--z)); line-height: 1.4; font-variant-numeric: tabular-nums; }
-.voice-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--red); animation: blink 1.1s ease-in-out infinite; }
-#voice-bar[data-state="failed"] .voice-dot { display: none; }
-/* An iPhone blurs what stands right under its status bar. */
-#view-thread .top { padding-top: calc(env(safe-area-inset-top) + 10px); }
