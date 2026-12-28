@@ -18,6 +18,8 @@
   const LINE_PAD = 28;
   // How often a conversation running in a terminal is read again while it is open here.
   const TERM_LOOK_MS = 4000;
+  // How many of the last exchanges a conversation the desk has not open shows (lib/workspace.js peek).
+  const ROUNDS = 10;
   // And this soon after something was typed into it from here.
   const TERM_SAID_MS = 1500;
 
@@ -220,7 +222,7 @@
       const at = id;
       if (!at || !Face.inTerminal(row()) || root.document.hidden) return;
       try {
-        const got = await get(`/api/peek?id=${encodeURIComponent(at)}`);
+        const got = await get(`/api/peek?id=${encodeURIComponent(at)}&rounds=${ROUNDS}`);
         if (at !== id || !got.items) return;
         if (JSON.stringify(got.items) === JSON.stringify(items)) return;
         const follow = nearEnd();
@@ -249,7 +251,7 @@
       const kept = root.FlaudePhone && root.FlaudePhone.itemsOf(id);
       if (kept) { items = kept; out.settle(id, items, true); draw(true); } else {
         try {
-          const got = await get(`/api/peek?id=${encodeURIComponent(id)}`);
+          const got = await get(`/api/peek?id=${encodeURIComponent(id)}&rounds=${ROUNDS}`);
           if (id !== next) return;
           items = got.items || [];
           partial = true;
@@ -373,7 +375,7 @@
       const at = id;
       if (!at) return;
       try {
-        const got = await get(`/api/peek?id=${encodeURIComponent(at)}`);
+        const got = await get(`/api/peek?id=${encodeURIComponent(at)}&rounds=${ROUNDS}`);
         const fresh = got.items || [];
         out.settle(at, fresh, true);
         if (at !== id) return;

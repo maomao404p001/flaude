@@ -405,3 +405,14 @@ test('pictures: those of a sentence not yet answered are held in the data folder
   plain.hold(plain.put({ type: 'image/png', data: PNG }));
   plain.free('x');
 });
+
+test('a terminal session read with rounds: the last few exchanges, and cut when there were more before them', async () => {
+  const said = [['一', '甲'], ['二', '乙'], ['三', '丙']].flatMap(([q, a], i) => [{ id: `h${i * 2}`, kind: 'user', text: q, era: 0 }, { id: `h${i * 2 + 1}`, kind: 'text', text: a, era: 0 }]);
+  const sessions = { list: async () => [], load: async (id) => (id === UUID ? { id, cwd: os.tmpdir(), turns: 3, baggage: 0, title: '一', items: said } : null) };
+  const t = setup({ sessions });
+  assert.deepEqual((await t.ws.peek(UUID)).items.map((it) => it.text), ['三', '丙'], 'one round alone, as the desk peeks');
+  const two = await t.ws.peek(UUID, { rounds: 2 });
+  assert.deepEqual([two.items.map((it) => it.text), two.cut], [['二', '乙', '三', '丙'], true]);
+  const all = await t.ws.peek(UUID, { rounds: 10 });
+  assert.deepEqual([all.items.length, all.cut], [6, false]);
+});

@@ -845,9 +845,9 @@ function create(opts) {
     sendJson(res, 200, { cwd: where.cwd, chat: where.chat, home: os.homedir(), ...(await carriesOf({ cwd: where.cwd, claudeDir, loaded: where.loaded })) });
   }
 
-  async function peek(res, id) {
+  async function peek(res, id, rounds) {
     if (!checkTarget({ id }).ok) { sendJson(res, 400, { error: '對話代號不對' }); return; }
-    sendJson(res, 200, await workspace.peek(id));
+    sendJson(res, 200, await workspace.peek(id, { rounds: Math.max(1, Math.min(20, Number(rounds) || 1)) }));
   }
 
   /** A call of the Html tool from a claude process's MCP server; answered when a page has run it. */
@@ -917,7 +917,7 @@ function create(opts) {
     if (pathname === '/api/checks') return checks.list().then((list) => sendJson(res, 200, { ...list, harvest: harvest.state() }));
     if (pathname === '/api/checks/harvest') return Promise.resolve(sendJson(res, 200, harvest.state()));
     if (pathname === '/api/checks/articles') return articles().then((list) => sendJson(res, 200, { articles: list }));
-    if (pathname === '/api/peek') return peek(res, searchParams.get('id') || '');
+    if (pathname === '/api/peek') return peek(res, searchParams.get('id') || '', searchParams.get('rounds'));
     if (pathname === '/api/carries') return carries(res, searchParams.get('id') || '');
     if (pathname === '/api/newproject') return newParent().then((parent) => sendJson(res, 200, { parent, sep: path.sep, home: homeDir }));
     // A folder typed in the picker: whether it is there, before Enter goes anywhere with it.
