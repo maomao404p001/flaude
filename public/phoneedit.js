@@ -13,7 +13,7 @@
   const COLORS = ['#e5484d', '#f5a524', '#30a46c', '#0090ff', '#ffffff', '#111111'];
   // 0: the crop as it is. Never made larger than it is.
   const SIZES = [{ label: '原本', side: 0 }, { label: '大', side: 2048 }, { label: '中', side: 1280 }, { label: '小', side: 800 }];
-  const TOOLS = [['crop', '裁剪'], ['pen', '畫筆'], ['box', '方框'], ['arrow', '箭頭'], ['text', '文字']];
+  const TOOLS = [['crop', '裁剪'], ['pen', '畫筆'], ['box', '方框'], ['arrow', '箭頭'], ['text', '文字'], ['erase', '擦掉']];
   // How near a finger must be to a corner of the crop to take it, in CSS px.
   const GRAB = 30;
   // The smallest crop, in the picture's own pixels.
@@ -120,6 +120,36 @@
   }
 
   /** A mark too small to be meant (a tap with the box or the arrow). */
+  /** How far a point is from the segment a–b. */
+  function toSegment(px, py, [ax, ay], [bx, by]) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  /** The topmost mark within `reach` of x,y (the picture's own pixels), by its index; -1 when none is. */
+  function markAt(marks, x, y, reach) {
+    for (let i = marks.length - 1; i >= 0; i -= 1) {
+      const m = marks[i];
+      const near = reach + (m.w || 0) / 2;
+      let d = Infinity;
+      if (m.t === 'pen') d = m.p.length === 1 ? Math.hypot(x - m.p[0][0], y - m.p[0][1]) : Math.min(...m.p.slice(1).map((pt, j) => toSegment(x, y, m.p[j], pt)));
+      else if (m.t === 'arrow') d = toSegment(x, y, m.a, m.b);
+      else if (m.t === 'box') {
+        const [x0, y0, x1, y1] = [Math.min(m.a[0], m.b[0]), Math.min(m.a[1], m.b[1]), Math.max(m.a[0], m.b[0]), Math.max(m.a[1], m.b[1])];
+        d = Math.min(toSegment(x, y, [x0, y0], [x1, y0]), toSegment(x, y, [x1, y0], [x1, y1]), toSegment(x, y, [x1, y1], [x0, y1]), toSegment(x, y, [x0, y1], [x0, y0]));
+      } else if (m.t === 'text') {
+        // Words are taken anywhere in the box they stand in: a CJK letter is about as wide as it is tall.
+        const inX = x >= m.x - reach && x <= m.x + [...m.text].length * m.s + reach;
+        d = inX && Math.abs(y - m.y) <= m.s / 2 + reach ? 0 : Infinity;
+      }
+      if (d <= near) return i;
+    }
+    return -1;
+  }
+
   const tooSmall = (mark, minLen) => (mark.t === 'box' || mark.t === 'arrow') && Math.hypot(mark.b[0] - mark.a[0], mark.b[1] - mark.a[1]) < minLen;
 
   /**
@@ -165,10 +195,10 @@
       sheet.hidden = true;
       sheet.setAttribute('role', 'dialog');
       sheet.setAttribute('aria-label', '編輯圖片');
-      sheet.innerHTML = '<div class="pe-top"><button type="button" data-pe="cancel">取消</button><span class="pe-title">編輯圖片</span><button type="button" data-pe="done" class="pe-done">完成</button></div>'
+      sheet.innerHTML = '<div class="pe-top"><button type="button" data-pe="cancel">取消</button><span class="pe-top-mid"><button type="button" data-pe="undo" class="pe-undo">↶ 復原</button><button type="button" data-pe="clear" class="pe-undo">全部清掉</button></span><button type="button" data-pe="done" class="pe-done">完成</button></div>'
         + '<div class="pe-stage" data-pe="stage"><canvas data-pe="canvas"></canvas></div>'
         + '<div class="pe-text" data-pe="textbar" hidden><input type="text" data-pe="text" enterkeyhint="done" placeholder="要寫的字" aria-label="要寫的字"><button type="button" data-pe="text-ok">加上</button></div>'
-        + `<div class="pe-row pe-colors"><span data-pe="colors">${COLORS.map((c) => `<button type="button" data-color="${c}" aria-label="顏色"></button>`).join('')}</span><span class="pe-crop-acts" data-pe="cropacts"><button type="button" data-pe="crop-reset">整張</button></span><button type="button" data-pe="size" class="pe-size"></button><button type="button" data-pe="undo" aria-label="復原">↶</button></div>`
+        + `<div class="pe-row pe-colors"><span data-pe="colors">${COLORS.map((c) => `<button type="button" data-color="${c}" aria-label="顏色"></button>`).join('')}</span><span class="pe-crop-acts" data-pe="cropacts"><button type="button" data-pe="crop-reset">整張</button></span><span class="pe-erase-hint" data-pe="erasehint">點一下或劃過要擦掉的標記</span><button type="button" data-pe="size" class="pe-size"></button></div>`
         + `<div class="pe-row pe-tools" data-pe="tools">${TOOLS.map(([key, label]) => `<button type="button" data-tool="${key}">${label}</button>`).join('')}</div>`;
       doc.body.appendChild(sheet);
       // Set here, not in the markup: the page's policy refuses a style written there.
@@ -181,6 +211,7 @@
       part('cancel').addEventListener('click', () => close(null));
       part('done').addEventListener('click', done);
       part('undo').addEventListener('click', back);
+      part('clear').addEventListener('click', () => { if (!state.marks.length) return; undo.push({ cleared: state.marks }); state.marks = []; drawBar(); redraw(); });
       part('size').addEventListener('click', () => { state.size = ((state.size || 0) + 1) % SIZES.length; drawBar(); });
       part('crop-reset').addEventListener('click', () => { undo.push({ crop: state.crop }); state.crop = { x: 0, y: 0, w: W(), h: H() }; redraw(); });
       part('tools').addEventListener('click', (event) => { const b = event.target.closest('[data-tool]'); if (b) pick(b.dataset.tool); });
@@ -201,8 +232,10 @@
     function drawBar() {
       sheet.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
       sheet.querySelectorAll('[data-color]').forEach((b) => b.classList.toggle('on', b.dataset.color === color));
-      part('colors').hidden = tool === 'crop';
+      part('colors').hidden = tool === 'crop' || tool === 'erase';
       part('cropacts').hidden = tool !== 'crop';
+      part('erasehint').hidden = tool !== 'erase';
+      part('clear').disabled = !state.marks.length;
       const size = outSize(state.crop, SIZES[state.size || 0].side);
       part('size').textContent = `${SIZES[state.size || 0].label} ${size.width}×${size.height}`;
       part('undo').disabled = !undo.length;
@@ -290,6 +323,11 @@
         drag = { id: event.pointerId, which, start, from: at, before: state.crop };
         return;
       }
+      if (tool === 'erase') {
+        drag = { id: event.pointerId, erase: true };
+        rub(at);
+        return;
+      }
       if (tool === 'text') {
         textAt = at;
         part('textbar').hidden = false;
@@ -306,6 +344,7 @@
       if (!drag || event.pointerId !== drag.id) return;
       event.preventDefault();
       const at = toImage(event);
+      if (drag.erase) { rub(at); return; }
       if (drag.which) {
         state.crop = dragCrop(drag.start, drag.which, at[0] - drag.from[0], at[1] - drag.from[1], W(), H());
         drawBar();
@@ -323,6 +362,7 @@
       if (!drag || event.pointerId !== drag.id) return;
       const was = drag;
       drag = null;
+      if (was.erase) return;
       if (was.which) {
         if (was.which === 'new' && (state.crop.w < MIN_CROP * 2 || state.crop.h < MIN_CROP * 2)) state.crop = was.before;
         else undo.push({ crop: was.before });
@@ -346,10 +386,24 @@
       redraw();
     }
 
+    /** The mark under a finger taken off; each one can be brought back with 復原. */
+    function rub(at) {
+      // A finger is wide: about 18 CSS px around it.
+      const i = markAt(state.marks, at[0], at[1], 18 / view.scale);
+      if (i < 0) return;
+      undo.push({ removed: state.marks[i], at: i });
+      state.marks = state.marks.filter((_, j) => j !== i);
+      drawBar();
+      redraw();
+    }
+
     function back() {
       const last = undo.pop();
       if (!last) return;
-      if (last.crop) state.crop = last.crop; else state.marks.pop();
+      if (last.crop) state.crop = last.crop;
+      else if (last.cleared) state.marks = last.cleared;
+      else if (last.removed) state.marks = state.marks.slice(0, last.at).concat(last.removed, state.marks.slice(last.at));
+      else state.marks.pop();
       drawBar();
       redraw();
     }
@@ -397,5 +451,5 @@
     return { open, close: () => close(null) };
   }
 
-  return { create, fit, clampRect, outSize, grabOf, dragCrop, arrowHead, tooSmall, SIZES, COLORS };
+  return { create, fit, clampRect, outSize, grabOf, dragCrop, arrowHead, tooSmall, markAt, SIZES, COLORS };
 });

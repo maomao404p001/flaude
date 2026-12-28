@@ -396,7 +396,13 @@ body.pic-editing { overflow: hidden; }
 #pic-edit [data-color] { width: 30px; height: 30px; border-radius: 50%; background: var(--c) !important; border: 2px solid #555 !important; }
 #pic-edit [data-color].on { border-color: #fff !important; box-shadow: 0 0 0 2px var(--c); }
 #pic-edit .pe-crop-acts button, #pic-edit .pe-size { min-height: 36px; padding: 0 12px; border-radius: 999px; background: #2a2a2a !important; font-size: calc(13px * var(--z)); white-space: nowrap; }
-#pic-edit [data-pe="undo"] { width: 40px; height: 40px; border-radius: 50%; background: #2a2a2a !important; font-size: 20px; }
+#pic-edit .pe-top-mid { display: flex; gap: 8px; }
+#pic-edit .pe-top .pe-undo { min-height: 40px; padding: 0 14px; border-radius: 999px; background: #2a2a2a !important; font-size: calc(14px * var(--z)); white-space: nowrap; }
+#pic-edit .pe-erase-hint { flex: 1; color: #aaa; font-size: calc(13px * var(--z)); }
+#pic-edit .pe-erase-hint[hidden] { display: none; }
+#pic-edit .pe-colors > span { min-width: 0; gap: 8px !important; }
+#pic-edit [data-color] { flex: none; width: 28px !important; height: 28px !important; }
+#pic-edit .pe-tools button { padding: 0 2px; }
 #pic-edit .pe-tools { justify-content: space-around; padding-bottom: 10px; }
 #pic-edit .pe-tools button { flex: 1; min-height: 48px; border-radius: 12px; font-size: calc(14px * var(--z)); }
 #pic-edit .pe-tools button.on { background: #2f2f2f !important; color: #fff; font-weight: 600; }

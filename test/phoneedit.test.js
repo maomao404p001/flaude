@@ -1,7 +1,7 @@
 /** A picture edited on the phone before it is sent (public/phoneedit.js): the crop, the size and the marks' shapes. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { fit, clampRect, outSize, grabOf, dragCrop, arrowHead, tooSmall, SIZES } = require('../public/phoneedit.js');
+const { fit, clampRect, outSize, grabOf, dragCrop, arrowHead, tooSmall, markAt, SIZES } = require('../public/phoneedit.js');
 
 test('the whole picture fits the stage, centred along the side with room to spare', () => {
   assert.deepEqual(fit(2000, 1000, 400, 400), { scale: 0.2, x: 0, y: 100 });
@@ -52,4 +52,21 @@ test('an arrow head points back along the arrow; a tap with the box or the arrow
   assert.equal(tooSmall({ t: 'arrow', a: [0, 0], b: [3, 4] }, 8), true);
   assert.equal(tooSmall({ t: 'box', a: [0, 0], b: [30, 40] }, 8), false);
   assert.equal(tooSmall({ t: 'pen', p: [[0, 0]] }, 8), false);
+});
+
+test('擦掉 takes the topmost mark near the finger: on a line, on a box edge (not its inside), on words', () => {
+  const marks = [
+    { t: 'pen', w: 4, p: [[0, 0], [100, 0]] },
+    { t: 'box', w: 4, a: [200, 200], b: [300, 300] },
+    { t: 'arrow', w: 4, a: [0, 50], b: [100, 50] },
+    { t: 'text', s: 20, x: 400, y: 400, text: '這裡' },
+    { t: 'pen', w: 4, p: [[50, -5], [50, 5]] },
+  ];
+  assert.equal(markAt(marks, 50, 3, 5), 4);
+  assert.equal(markAt(marks, 80, 3, 5), 0);
+  assert.equal(markAt(marks, 203, 250, 5), 1);
+  assert.equal(markAt(marks, 250, 250, 5), -1);
+  assert.equal(markAt(marks, 60, 52, 5), 2);
+  assert.equal(markAt(marks, 430, 405, 5), 3);
+  assert.equal(markAt(marks, 600, 600, 5), -1);
 });
